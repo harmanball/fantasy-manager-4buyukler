@@ -191,10 +191,24 @@ export async function fetchHalfLeaderboard(half: 1 | 2): Promise<LeaderboardRow[
     );
 }
 
-// "Haftanın Takımı / Futbolcusu" gibi vitrinler için: admin tarafından KAPATILMIŞ
-// (status = 'finished') en son hafta. Haftaya veri girilmeye başlansa bile hafta
-// kapanana kadar bir önceki kapanmış hafta gösterilir.
+// "Son Hafta" butonu için hafta: puanı girilmeye başlamış AÇIK hafta varsa o (ör. haftanın
+// ilk maçı oynandıysa), yoksa kapanmış (status = 'finished') en son hafta.
 export async function fetchLastClosedGameweek(): Promise<{ id: number; week_number: number } | null> {
+  const { data: open } = await supabase
+    .from("gameweeks")
+    .select("id, week_number")
+    .eq("status", "open")
+    .order("week_number", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (open) {
+    const { count } = await supabase
+      .from("user_gameweek_scores")
+      .select("user_id", { count: "exact", head: true })
+      .eq("gameweek_id", open.id as number);
+    if ((count ?? 0) > 0) return { id: open.id as number, week_number: open.week_number as number };
+  }
+
   const { data, error } = await supabase
     .from("gameweeks")
     .select("id, week_number")
