@@ -1,14 +1,30 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { WeeklyPoint } from "@/lib/gameweekResult";
+import { fetchUserWeeklyRanks } from "@/lib/weeklyRanks";
 
 // maxByWeek: hafta numarası -> o haftada alınabilecek en yüksek puan (isteğe bağlı).
 // Verilirse grafiğe altın renkli kesikli ikinci bir çizgi eklenir.
 export function PerformanceChart({
   data,
   maxByWeek,
+  userId,
 }: {
   data: WeeklyPoint[];
   maxByWeek?: Record<number, number>;
+  userId?: string; // verilirse altta "Haftalık sıra" şeridi çizilir
 }) {
+  const [rankInfo, setRankInfo] = useState<{ ranks: Record<number, number>; teamCount: number } | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    fetchUserWeeklyRanks(userId)
+      .then((d) => { if (!cancelled) setRankInfo(d); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [userId]);
+
   if (data.length < 2) {
     return (
       <div className="rounded-lg border border-charcoal/10 bg-white p-4 text-center">
@@ -21,10 +37,18 @@ export function PerformanceChart({
   }
 
   const width = 320;
-  const height = 130;
+  const baseHeight = 130;
   const padX = 24;
   const padTop = 24;
   const padBottom = 24;
+  const hasRank = !!rankInfo && data.some((d) => rankInfo.ranks[d.weekNumber] !== undefined);
+  const stripH = hasRank ? 74 : 0;
+  const height = baseHeight + stripH; // toplam yükseklik
+  const areaBottom = baseHeight - padBottom; // puan alanının tabanı (eksen çizgisi)
+  const rankTop = baseHeight - 6 + 14; // şeridin üst sınırı
+  const rankBottom = rankTop + 40;
+  const nTeams = Math.max(rankInfo?.teamCount ?? 2, 2);
+  const yRank = (rk: number) => rankTop + ((rankBottom - rankTop) * (rk - 1)) / (nTeams - 1);
 
   const maxValues = maxByWeek ? data.map((d) => maxByWeek[d.weekNumber]) : [];
   const hasMax = maxByWeek !== undefined && maxValues.some((v) => v !== undefined);
@@ -37,7 +61,7 @@ export function PerformanceChart({
   const minPoints = Math.min(...data.map((d) => d.points), 0);
   const range = maxPoints - minPoints || 1;
   const stepX = (width - padX * 2) / (data.length - 1);
-  const yOf = (v: number) => padTop + (1 - (v - minPoints) / range) * (height - padTop - padBottom);
+  const yOf = (v: number) => padTop + (1 - (v - minPoints) / range) * (baseHeight - padTop - padBottom);
 
   const points = data.map((d, i) => ({ x: padX + i * stepX, y: yOf(d.points), ...d }));
   const maxPts = hasMax
@@ -55,23 +79,30 @@ export function PerformanceChart({
     <div className="rounded-lg border border-charcoal/10 bg-white p-4">
       <p className="font-display mb-1 text-sm font-semibold">Haftalık formun</p>
       <p className="mb-1 text-[11px] text-foreground/40">Son {data.length} hafta</p>
-      {hasMax && (
+      {(hasMax || hasRank) && (
         <div className="mb-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[10.5px] text-foreground/60">
           <span className="flex items-center gap-1.5">
             <span className="inline-block w-5 border-t-[3px] border-[#0F3D2E]" /> Senin puanın
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-5 border-t-2 border-dashed border-[#C9972B]" /> Alınabilecek en yüksek puan
-          </span>
+          {hasMax && (
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block w-5 border-t-2 border-dashed border-[#C9972B]" /> Alınabilecek en yüksek puan
+            </span>
+          )}
+          {hasRank && (
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#2F6FDB]" /> Haftalık sıran
+            </span>
+          )}
         </div>
       )}
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img">
         <title>Haftalık puan grafiği</title>
         <line
           x1={padX}
-          y1={height - padBottom}
+          y1={areaBottom}
           x2={width - padX}
-          y2={height - padBottom}
+          y2={areaBottom}
           stroke="#e5e2d9"
           strokeWidth="1"
         />
@@ -113,6 +144,36 @@ export function PerformanceChart({
             {p.points}
           </text>
         ))}
+        {hasRank && rankInfo && (
+          <g>
+            <text x={padX - 12} y={rankTop - 10} fontSize="9" fill="#2F6FDB" fontWeight="600">Haftalık sıra</text>
+            <line x1={padX - 10} x2={width - padX + 10} y1={rankTop - 4} y2={rankTop - 4} stroke="#ece7d6" />
+            <line x1={padX - 10} x2={width - padX + 10} y1={rankBottom + 4} y2={rankBottom + 4} stroke="#ece7d6" />
+            <polyline
+              points={points
+                .filter((p) => rankInfo.ranks[p.weekNumber] !== undefined)
+                .map((p) => `${p.x},${yRank(rankInfo.ranks[p.weekNumber])}`)
+                .join(" ")}
+              fill="none"
+              stroke="#2F6FDB"
+              strokeWidth="1.6"
+            />
+            {points.map((p) => {
+              const rk = rankInfo.ranks[p.weekNumber];
+              if (rk === undefined) return null;
+              return (
+                <g key={p.weekNumber}>
+                  <circle cx={p.x} cy={yRank(rk)} r="7" fill="#2F6FDB">
+                    <title>{`${p.weekNumber}. hafta sıran: ${rk}`}</title>
+                  </circle>
+                  <text x={p.x} y={yRank(rk) + 3.2} fontSize="9" fontWeight="700" fill="#fff" textAnchor="middle">
+                    {rk}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        )}
         {points.map((p, i) => (
           <text
             key={i}
