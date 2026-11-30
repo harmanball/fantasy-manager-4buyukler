@@ -228,28 +228,21 @@ export function AppHeader() {
       <div className="flex items-center justify-center gap-2 border-b border-charcoal/10 bg-background px-2 py-2">
         <Link
           href="/puanlarim"
-          className="flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#e1dccb] bg-white px-3 py-1.5 text-xs font-semibold text-pitch shadow-[0_1px_0_#e1dccb] active:translate-y-px active:shadow-none"
+          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] border-[#0a2016] bg-gradient-to-b from-[#1c5a3c] to-[#123524] text-[#E8C766]"
         >
-          <Icon name="chart" size={14} className="shrink-0" />
           Puanlarım
         </Link>
         <Link
           href="/siralama"
-          className="flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#e1dccb] bg-white px-3 py-1.5 text-xs font-semibold text-pitch shadow-[0_1px_0_#e1dccb] active:translate-y-px active:shadow-none"
+          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] border-[#0a2016] bg-gradient-to-b from-[#1c5a3c] to-[#123524] text-[#E8C766]"
         >
-          <Icon name="trophy" size={14} className="shrink-0" />
-          Sıralama
+          Lig Sıralaması
         </Link>
         <Link
           href="/lig-gazetesi"
-          className="flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-red-600 bg-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow-[0_1px_0_#a31b1b] active:translate-y-px active:shadow-none"
+          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] border-[#8f1414] bg-gradient-to-b from-[#ef4444] to-[#c81e1e] text-white"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
-            <path d="M4 5h13v14H6a2 2 0 0 1-2-2V5z" />
-            <path d="M17 9h3v8a2 2 0 0 1-2 2" />
-            <path d="M7 9h7M7 12h7M7 15h4" />
-          </svg>
-          Gazete
+          Lig Gazetesi
         </Link>
       </div>
 
