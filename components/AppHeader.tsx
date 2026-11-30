@@ -225,24 +225,31 @@ export function AppHeader() {
         </div>
       </header>
 
-      <div className="flex items-center justify-center gap-4 border-b border-charcoal/10 bg-background py-1.5">
+      <div className="flex items-center justify-center gap-2 border-b border-charcoal/10 bg-background px-2 py-2">
         <Link
           href="/puanlarim"
-          className="text-xs font-medium text-foreground/70 underline underline-offset-2 hover:text-foreground"
+          className="flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#e1dccb] bg-white px-3 py-1.5 text-xs font-semibold text-pitch shadow-[0_1px_0_#e1dccb] active:translate-y-px active:shadow-none"
         >
+          <Icon name="chart" size={14} className="shrink-0" />
           Puanlarım
         </Link>
         <Link
           href="/siralama"
-          className="text-xs font-medium text-foreground/70 underline underline-offset-2 hover:text-foreground"
+          className="flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#e1dccb] bg-white px-3 py-1.5 text-xs font-semibold text-pitch shadow-[0_1px_0_#e1dccb] active:translate-y-px active:shadow-none"
         >
-          Lig Sıralaması
+          <Icon name="trophy" size={14} className="shrink-0" />
+          Sıralama
         </Link>
         <Link
           href="/lig-gazetesi"
-          className="text-xs font-bold text-red-600 underline underline-offset-2 hover:text-red-700"
+          className="flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-red-600 bg-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow-[0_1px_0_#a31b1b] active:translate-y-px active:shadow-none"
         >
-          Lig Gazetesi
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+            <path d="M4 5h13v14H6a2 2 0 0 1-2-2V5z" />
+            <path d="M17 9h3v8a2 2 0 0 1-2 2" />
+            <path d="M7 9h7M7 12h7M7 15h4" />
+          </svg>
+          Gazete
         </Link>
       </div>
 
