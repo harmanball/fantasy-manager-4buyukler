@@ -72,6 +72,7 @@ export function TeamsRaceChart({
   const [data, setData] = useState<{ teams: TeamProgress[]; lastWeek: number } | null>(null);
   const [hiddenRank, setHiddenRank] = useState<Set<string>>(new Set());
   const [hiddenPts, setHiddenPts] = useState<Set<string>>(new Set());
+  const [pickedId, setPickedId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchTeamsProgress().then((d) => setData({ ...d, teams: recolor(d.teams) }));
@@ -132,6 +133,30 @@ export function TeamsRaceChart({
       .sort((a, b) => a.last - b.last);
   }, [data, weeks, playedUpTo]);
 
+  // Haftalık sıralama: her haftanın KENDİ sıralaması (o hafta kaçıncı oldu).
+  // Eşitlikte o ana kadarki toplam puan, o da eşitse takım kimliği belirler.
+  const weeklyRanks = useMemo(() => {
+    const out = new Map<string, (number | null)[]>();
+    if (!data) return out;
+    for (const t of data.teams) out.set(t.userId, []);
+    const run = new Map<string, number>(data.teams.map((t) => [t.userId, 0]));
+    weeks.forEach((w) => {
+      if (w > playedUpTo) {
+        for (const t of data.teams) out.get(t.userId)!.push(null);
+        return;
+      }
+      for (const t of data.teams) run.set(t.userId, run.get(t.userId)! + (t.weekly[w] ?? 0));
+      const order = [...data.teams].sort(
+        (a, b) =>
+          (b.weekly[w] ?? 0) - (a.weekly[w] ?? 0) ||
+          run.get(b.userId)! - run.get(a.userId)! ||
+          a.userId.localeCompare(b.userId)
+      );
+      order.forEach((t, r) => out.get(t.userId)!.push(r + 1));
+    });
+    return out;
+  }, [data, weeks, playedUpTo]);
+
   if (!data || playedUpTo < startWeek + 1) return null; // en az 2 hafta puan olmadan çizilmez
 
   const X = (i: number) => X0 + ((X1 - X0) * i) / Math.max(weeks.length - 1, 1);
@@ -152,6 +177,17 @@ export function TeamsRaceChart({
   const nTeams = Math.max(data.teams.length, 2);
   const YR = (r: number) => YT + ((YB - YT) * (r - 1)) / (nTeams - 1);
   const visibleRank = rankSeries.filter((s) => !hiddenRank.has(s.team.userId));
+
+  // --- Haftalık sıralama (seçilen takım) ---
+  const selectedTeam =
+    data.teams.find((t) => t.userId === pickedId) ??
+    data.teams.find((t) => t.userId === meId) ??
+    rankSeries[0]?.team;
+  const selRanks = selectedTeam ? weeklyRanks.get(selectedTeam.userId) ?? [] : [];
+  const selPts = selRanks
+    .map((v, i) => (v === null ? null : `${X(i).toFixed(1)},${YR(v).toFixed(1)}`))
+    .filter((p): p is string => p !== null)
+    .join(" ");
 
   // --- Puan yarışı ---
   const visiblePts = pointSeries.filter((s) => !hiddenPts.has(s.team.userId));
@@ -204,6 +240,57 @@ export function TeamsRaceChart({
           })}
         </svg>
       </div>
+
+      {selectedTeam && (
+        <div className="rounded-lg border border-charcoal/10 bg-white p-3">
+          <p className="font-display text-sm font-semibold">Haftalık sıralama · {selectedTeam.name}</p>
+          <p className="mb-2 text-[11px] text-foreground/40">
+            {subtitle ?? "Haftalar"} · Her haftanın kendi sıralaması (o hafta kaçıncı oldu) · Takım düğmesine dokunarak değiştir
+          </p>
+          <div className="mb-1 flex flex-wrap gap-1.5">
+            {rankSeries.map((s) => {
+              const on = s.team.userId === selectedTeam.userId;
+              return (
+                <button
+                  key={s.team.userId}
+                  type="button"
+                  onClick={() => setPickedId(s.team.userId)}
+                  aria-pressed={on}
+                  className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                    on ? "border-pitch bg-pitch text-ivory" : "border-charcoal/20 text-charcoal"
+                  }`}
+                >
+                  <span className="inline-block h-2 w-2 rounded-full" style={{ background: s.team.color }} />
+                  {s.team.name}
+                </button>
+              );
+            })}
+          </div>
+          <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img">
+            <title>{selectedTeam.name} haftalık sıralama grafiği</title>
+            {Array.from({ length: nTeams }, (_, i) => i + 1).map((r) => (
+              <g key={r}>
+                <line x1={X0} x2={X1} y1={YR(r)} y2={YR(r)} stroke="#ece7d6" />
+                <text x={X0 - 6} y={YR(r) + 3.5} textAnchor="end" fontSize="9.5" fontWeight="600" fill="#999">
+                  {r}
+                </text>
+              </g>
+            ))}
+            {weekAxis}
+            <polyline points={selPts} fill="none" stroke={selectedTeam.color} strokeWidth="2.4" strokeLinejoin="round" />
+            {selRanks.map((v, i) =>
+              v === null ? null : (
+                <g key={i}>
+                  <circle cx={X(i)} cy={YR(v)} r="4" fill={selectedTeam.color} />
+                  <text x={X(i)} y={YR(v) - 8} textAnchor="middle" fontSize="9.5" fontWeight="700" fill={selectedTeam.color}>
+                    {v}
+                  </text>
+                </g>
+              )
+            )}
+          </svg>
+        </div>
+      )}
 
       <div className="rounded-lg border border-charcoal/10 bg-white p-3">
         <p className="font-display text-sm font-semibold">Puan yarışı</p>
