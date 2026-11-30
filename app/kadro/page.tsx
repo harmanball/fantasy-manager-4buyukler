@@ -27,6 +27,7 @@ import { PlayerSheet } from "@/components/PlayerSheet";
 import { PlayerPointsModal } from "@/components/PlayerPointsModal";
 import { CaptainPickerSheet } from "@/components/CaptainPickerSheet";
 import { Skeleton } from "@/components/Skeleton";
+import { shareText, getSiteUrl } from "@/lib/share";
 import { fetchIsTransferWindowOpen, fetchOpenGameweekDeadline } from "@/lib/transferWindow";
 import { WeeklyFixtures } from "@/components/WeeklyFixtures";
 import { fetchUpcomingFixtures } from "@/lib/fixtures";
@@ -546,7 +547,7 @@ export default function KadroPage() {
         </div>
       )}
 
-      {weeklySeries.length >= 2 && <PerformanceChart data={weeklySeries} maxByWeek={maxByWeek} />}
+      {weeklySeries.length >= 2 && <PerformanceChart data={weeklySeries} maxByWeek={maxByWeek} userId={session?.user.id} />}
 
       <GazeteBanner />
 
@@ -714,6 +715,19 @@ export default function KadroPage() {
           className="rounded-lg border-2 border-red-600 py-3 text-sm font-medium text-red-600"
         >
           KADROYU SIFIRLA
+        </button>
+      )}
+
+      {lastWeekTotal !== null && (
+        <button
+          onClick={() =>
+            shareText(
+              `Fantasy Manager: 4 Büyükler'de ${lastWeekName ?? "bu hafta"} ${lastWeekTotal} puan aldım! ${getSiteUrl()}`
+            )
+          }
+          className="rounded-lg border border-charcoal/15 py-2.5 text-sm font-medium text-foreground hover:bg-charcoal/5"
+        >
+          Sonucunu paylaş
         </button>
       )}
 
