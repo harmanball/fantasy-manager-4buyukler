@@ -31,10 +31,12 @@ export function LetterEmblem({ shape, text, color1, color2, size = 40 }: Props) 
   // dar harfler (I, 1) büyük kalır; böylece yazı hiçbir zaman çerçeveden taşmaz.
   const n = Math.min(text.length, 3);
   const accent = /[ÇĞİÖŞÜ]/.test(text); // noktalı/şapkalı harfler yukarı taşar, biraz küçült
-  const availW = ringed ? 60 : 72;
-  const capMax = (ringed ? (n >= 3 ? 36 : 40) : 26) * (accent ? 0.85 : 1);
+  // Şekle göre yazının sığacağı genişlik / en büyük harf yüksekliği
+  const AVAIL: Record<LetterShape, number> = { yuvarlak: 60, kalkan: 60, serit: 72, altigen: 60, kare: 62, baklava: 44, oval: 50, sekizgen: 62 };
+  const CAP: Record<LetterShape, [number, number]> = { yuvarlak: [40, 36], kalkan: [40, 36], serit: [26, 26], altigen: [40, 36], kare: [42, 38], baklava: [32, 28], oval: [42, 36], sekizgen: [42, 38] };
+  const availW = AVAIL[shape];
+  const capMax = CAP[shape][n >= 3 ? 1 : 0] * (accent ? 0.85 : 1);
   const fontSize = Math.min(availW / (textWidth(text) / 100), capMax / CAP_H);
-  // Büyük harflerin görsel ortası: taban çizgisi = merkez + yazı yüksekliğinin yarısı (kalkan biraz aşağıda ortalanır).
   const cy = shape === "kalkan" ? 51 : 50;
 
   return (
@@ -61,6 +63,30 @@ export function LetterEmblem({ shape, text, color1, color2, size = 40 }: Props) 
         <>
           <polygon points="50,3 91,26.5 91,73.5 50,97 9,73.5 9,26.5" fill={fill} />
           <polygon points="50,12 83,31 83,69 50,88 17,69 17,31" fill="none" stroke={ink} strokeWidth="2.5" opacity="0.9" />
+        </>
+      )}
+      {shape === "kare" && (
+        <>
+          <rect x="6" y="6" width="88" height="88" rx="16" fill={fill} />
+          <rect x="14" y="14" width="72" height="72" rx="9" fill="none" stroke={ink} strokeWidth="2.5" opacity="0.9" />
+        </>
+      )}
+      {shape === "baklava" && (
+        <>
+          <polygon points="50,2 98,50 50,98 2,50" fill={fill} />
+          <polygon points="50,12 88,50 50,88 12,50" fill="none" stroke={ink} strokeWidth="2.5" opacity="0.9" />
+        </>
+      )}
+      {shape === "oval" && (
+        <>
+          <ellipse cx="50" cy="50" rx="38" ry="47" fill={fill} />
+          <ellipse cx="50" cy="50" rx="31" ry="40" fill="none" stroke={ink} strokeWidth="2.5" opacity="0.9" />
+        </>
+      )}
+      {shape === "sekizgen" && (
+        <>
+          <polygon points="30,4 70,4 96,30 96,70 70,96 30,96 4,70 4,30" fill={fill} />
+          <polygon points="33,13 67,13 87,33 87,67 67,87 33,87 13,67 13,33" fill="none" stroke={ink} strokeWidth="2.5" opacity="0.9" />
         </>
       )}
       <text
