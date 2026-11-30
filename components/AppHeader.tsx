@@ -79,6 +79,7 @@ export function AppHeader() {
   const isAdmin = !!session?.user.email && ADMIN_EMAILS.includes(session.user.email);
   const [menuOpen, setMenuOpen] = useState(false);
   const [squadName, setSquadName] = useState<string | null>(null);
+  const [teamColors, setTeamColors] = useState<{ c1: string; c2: string }>({ c1: "#123524", c2: "#E8C766" });
   const [approved, setApproved] = useState<boolean | null>(null); // null: bilinmiyor (engelleme yok)
   const [iosInstructionsOpen, setIosInstructionsOpen] = useState(false);
   const { canInstall, promptInstall } = useInstallPrompt();
@@ -90,16 +91,22 @@ export function AppHeader() {
       if (!session) {
         setSquadName(null);
         setApproved(null);
+        setTeamColors({ c1: "#123524", c2: "#E8C766" });
         return;
       }
       const { data } = await supabase
         .from("profiles")
-        .select("squad_name, username, approved")
+        .select("squad_name, username, approved, team_color1, team_color2")
         .eq("id", session.user.id)
         .maybeSingle();
       if (cancelled) return;
       if (data) {
         setSquadName(data.squad_name || data.username);
+        const hex = /^#[0-9a-fA-F]{6}$/;
+        setTeamColors({
+          c1: hex.test(data.team_color1 ?? "") ? (data.team_color1 as string) : "#123524",
+          c2: hex.test(data.team_color2 ?? "") ? (data.team_color2 as string) : "#E8C766",
+        });
         setApproved(typeof data.approved === "boolean" ? data.approved : null);
       }
     }
@@ -225,16 +232,26 @@ export function AppHeader() {
         </div>
       </header>
 
-      <div className="flex items-center justify-center gap-2 border-b border-charcoal/10 bg-background px-2 py-2">
+      {/* Takım renkli şerit: zemin = Ana renk, üst-alt ince çizgi = Vurgu rengi */}
+      <div
+        className="flex items-center justify-center gap-2 px-2 py-2"
+        style={{
+          background: teamColors.c1,
+          borderTop: `4px solid ${teamColors.c2}`,
+          borderBottom: `4px solid ${teamColors.c2}`,
+        }}
+      >
         <Link
           href="/puanlarim"
-          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] border-[#0a2016] bg-gradient-to-b from-[#1c5a3c] to-[#123524] text-[#E8C766]"
+          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] bg-white"
+          style={{ color: teamColors.c1, borderBottomColor: teamColors.c2 }}
         >
           Puanlarım
         </Link>
         <Link
           href="/siralama"
-          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] border-[#0a2016] bg-gradient-to-b from-[#1c5a3c] to-[#123524] text-[#E8C766]"
+          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] bg-white"
+          style={{ color: teamColors.c1, borderBottomColor: teamColors.c2 }}
         >
           Lig Sıralaması
         </Link>
