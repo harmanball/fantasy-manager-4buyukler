@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/useSession";
 import { supabase } from "@/lib/supabase";
-import { shareText, getSiteUrl } from "@/lib/share";
 import { useInstallPrompt } from "@/lib/useInstallPrompt";
 import { useNotificationPermission } from "@/lib/useNotificationPermission";
 import { ADMIN_EMAILS } from "@/lib/adminConfig";
@@ -130,13 +129,6 @@ export function AppHeader() {
     await supabase.auth.signOut();
     setMenuOpen(false);
     router.push("/giris");
-  }
-
-  function handleInvite() {
-    setMenuOpen(false);
-    shareText(
-      `Fantasy Manager: 4 Büyükler'de kadromu kurdum, gel sen de katıl! ${getSiteUrl()}`
-    );
   }
 
   async function handleInstallClick() {
@@ -306,13 +298,6 @@ export function AppHeader() {
                 Bildirimleri Aç
               </button>
             )}
-            <button
-              onClick={handleInvite}
-              className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gold hover:bg-charcoal/5"
-            >
-              <Icon name="share" size={16} className="shrink-0" />
-              Arkadaşlarını davet et
-            </button>
             {session && (
               <button
                 onClick={handleLogout}
