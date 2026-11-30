@@ -71,7 +71,7 @@ export function TeamsRaceChart({
 }) {
   const [data, setData] = useState<{ teams: TeamProgress[]; lastWeek: number } | null>(null);
   const [hiddenRank, setHiddenRank] = useState<Set<string>>(new Set());
-  const [hiddenPts, setHiddenPts] = useState<Set<string>>(new Set());
+  const [shownPts, setShownPts] = useState<string[] | null>(null);
   const [pickedIds, setPickedIds] = useState<string[] | null>(null);
 
   useEffect(() => {
@@ -199,6 +199,15 @@ export function TeamsRaceChart({
   const showRankLabels = selectedTeams.length <= 2;
 
   // --- Puan yarışı ---
+  const defaultPtsId = (data.teams.find((t) => t.userId === meId) ?? pointSeries[0]?.team)?.userId;
+  const shownPtsIds = shownPts ?? (defaultPtsId ? [defaultPtsId] : []);
+  const hiddenPts = new Set(pointSeries.map((s) => s.team.userId).filter((id) => !shownPtsIds.includes(id)));
+  const togglePts = (id: string) => {
+    if (shownPtsIds.includes(id)) {
+      if (shownPtsIds.length === 1) return; // en az bir takım kalsın
+      setShownPts(shownPtsIds.filter((x) => x !== id));
+    } else setShownPts([...shownPtsIds, id]);
+  };
   const visiblePts = pointSeries.filter((s) => !hiddenPts.has(s.team.userId));
   const all = visiblePts.flatMap((s) => s.vals.filter((v): v is number => v !== null));
   const vmax = Math.max(...all, 10);
@@ -321,7 +330,7 @@ export function TeamsRaceChart({
         <p className="mb-2 text-[11px] text-foreground/40">
           {subtitle ?? "Haftalar"} · Haftalık puan · Senin takımın kalın çizgi
         </p>
-        <TeamChips series={pointSeries} hidden={hiddenPts} toggle={toggler(hiddenPts, setHiddenPts)} />
+        <TeamChips series={pointSeries} hidden={hiddenPts} toggle={togglePts} />
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img">
           <title>Takımların puan yarışı grafiği</title>
           {grid.map((g) => (
