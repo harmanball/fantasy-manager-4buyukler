@@ -209,6 +209,12 @@ export async function fetchLastClosedGameweek(): Promise<{ id: number; week_numb
     if ((count ?? 0) > 0) return { id: open.id as number, week_number: open.week_number as number };
   }
 
+  return fetchLastFinishedGameweek();
+}
+
+// Sadece admin/sistem tarafından KAPATILMIŞ (status = 'finished') en son hafta.
+// "Haftanın Takımı / Futbolcusu" gibi vitrinler hafta kapanmadan değişmesin diye bunu kullanır.
+export async function fetchLastFinishedGameweek(): Promise<{ id: number; week_number: number } | null> {
   const { data, error } = await supabase
     .from("gameweeks")
     .select("id, week_number")
