@@ -18,7 +18,6 @@ import { fetchWeekTopPlayer } from "@/lib/teamOfWeek";
 import { AppHeader } from "@/components/AppHeader";
 import { PageHeader } from "@/components/PageHeader";
 import { SkeletonRow } from "@/components/Skeleton";
-import { shareText, getSiteUrl } from "@/lib/share";
 import { TeamEmblem } from "@/components/TeamEmblem";
 import { JerseyIcon } from "@/components/JerseyIcon";
 import { EmblemId } from "@/lib/emblems";
@@ -234,47 +233,6 @@ export default function SiralamaPage() {
   const myWinRow = myRowIndexInWins >= 0 ? weeklyWinRows[myRowIndexInWins] : null;
   const myRow = myRowIndexInRows >= 0 ? rows[myRowIndexInRows] : null;
   const myRank = myRowIndex >= 0 ? myRowIndex + 1 : null;
-
-  function handleShareRank() {
-    if (!myRank) return;
-
-    if (isWeeklyWins) {
-      if (!myWinRow) return;
-      const shareUrl = `${getSiteUrl()}/paylas/siralama?rank=${myRank}&points=${
-        myWinRow.winCount
-      }&name=${encodeURIComponent(
-        myWinRow.squad_name || myWinRow.username
-      )}&scope=${encodeURIComponent("haftalık birincilik sayısında")}`;
-      shareText(
-        `Fantasy Manager: 4 Büyükler'de haftalık birincilik sayısında #${myRank}. sıradayım, ${myWinRow.winCount} kez 1. oldum! ${shareUrl}`
-      );
-      return;
-    }
-
-    if (!myRow) return;
-    const scopeWeekId = selectedFilter === "last" ? lastClosed?.id : selectedFilter;
-    const scopeText =
-      selectedFilter === "total"
-        ? "genel toplamda"
-        : selectedFilter === "half1"
-        ? "sezonun 1. yarısında"
-        : selectedFilter === "half2"
-        ? "sezonun 2. yarısında"
-        : weeks.find((w) => w.id === scopeWeekId)?.name ||
-          `${weeks.find((w) => w.id === scopeWeekId)?.week_number ?? lastClosed?.week_number ?? ""}. haftada`;
-
-    // Metindeki link artık ana sayfa değil, sonucu görsel bir önizlemeyle
-    // (WhatsApp/OG kartı) gösteren ayrı bir paylaşım sayfası.
-    const shareUrl = `${getSiteUrl()}/paylas/siralama?rank=${myRank}&points=${
-      myRow.total_points
-    }&name=${encodeURIComponent(myRow.squad_name || myRow.username)}&scope=${encodeURIComponent(
-      scopeText
-    )}`;
-
-    shareText(
-      `Fantasy Manager: 4 Büyükler lig sıralamasında ${scopeText} #${myRank}. sıradayım, ${myRow.total_points} puanla! ${shareUrl}`
-    );
-  }
 
   return (
     <>
@@ -626,16 +584,6 @@ export default function SiralamaPage() {
         </p>
       )}
 
-      {!loading &&
-        myRank &&
-        (isWeeklyWins ? myWinRow : myRow) && (
-          <button
-            onClick={handleShareRank}
-            className="rounded-lg border border-charcoal/15 py-2.5 text-sm font-medium text-foreground hover:bg-charcoal/5"
-          >
-            Sıralamamı paylaş
-          </button>
-        )}
       </div>
       </main>
     </>
