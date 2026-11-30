@@ -9,6 +9,8 @@ import { useInstallPrompt } from "@/lib/useInstallPrompt";
 import { useNotificationPermission } from "@/lib/useNotificationPermission";
 import { ADMIN_EMAILS } from "@/lib/adminConfig";
 import { Icon, IconName } from "./Icon";
+import { TeamEmblem } from "./TeamEmblem";
+import { DEFAULT_EMBLEM, EmblemId } from "@/lib/emblems";
 import { NotificationBell } from "./NotificationBell";
 
 // Puanlarım ve Lig Sıralaması hem üst barda hem hamburger menüsünde yer alır.
@@ -93,6 +95,7 @@ export function AppHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [squadName, setSquadName] = useState<string | null>(null);
   const pathname = usePathname();
+  const [myEmblem, setMyEmblem] = useState<EmblemId | null>(null);
   const [teamColors, setTeamColors] = useState<{ c1: string; c2: string }>({ c1: "#123524", c2: "#E8C766" });
   const [approved, setApproved] = useState<boolean | null>(null); // null: bilinmiyor (engelleme yok)
   const [iosInstructionsOpen, setIosInstructionsOpen] = useState(false);
@@ -105,17 +108,19 @@ export function AppHeader() {
       if (!session) {
         setSquadName(null);
         setApproved(null);
+        setMyEmblem(null);
         setTeamColors({ c1: "#123524", c2: "#E8C766" });
         return;
       }
       const { data } = await supabase
         .from("profiles")
-        .select("squad_name, username, approved, team_color1, team_color2")
+        .select("squad_name, username, approved, team_color1, team_color2, emblem")
         .eq("id", session.user.id)
         .maybeSingle();
       if (cancelled) return;
       if (data) {
         setSquadName(data.squad_name || data.username);
+        setMyEmblem(((data.emblem as string | null) || DEFAULT_EMBLEM) as EmblemId);
         const hex = /^#[0-9a-fA-F]{6}$/;
         setTeamColors({
           c1: hex.test(data.team_color1 ?? "") ? (data.team_color1 as string) : "#123524",
@@ -259,6 +264,12 @@ export function AppHeader() {
           )}
 
           {session && <NotificationBell />}
+
+          {session && myEmblem && (
+            <Link href="/kadro" aria-label="Takım logosu" className="flex shrink-0 items-center">
+              <TeamEmblem emblem={myEmblem} color1={teamColors.c1} color2={teamColors.c2} size={34} />
+            </Link>
+          )}
 
           {session ? (
             <Link
