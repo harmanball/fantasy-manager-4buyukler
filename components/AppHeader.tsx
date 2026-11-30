@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/useSession";
 import { supabase } from "@/lib/supabase";
 import { useInstallPrompt } from "@/lib/useInstallPrompt";
@@ -79,6 +79,7 @@ export function AppHeader() {
   const isAdmin = !!session?.user.email && ADMIN_EMAILS.includes(session.user.email);
   const [menuOpen, setMenuOpen] = useState(false);
   const [squadName, setSquadName] = useState<string | null>(null);
+  const pathname = usePathname();
   const [teamColors, setTeamColors] = useState<{ c1: string; c2: string }>({ c1: "#123524", c2: "#E8C766" });
   const [approved, setApproved] = useState<boolean | null>(null); // null: bilinmiyor (engelleme yok)
   const [iosInstructionsOpen, setIosInstructionsOpen] = useState(false);
@@ -115,6 +116,39 @@ export function AppHeader() {
       cancelled = true;
     };
   }, [session]);
+
+  // Başka bir takımın sayfasındayken (/takim/<id>) şerit o takımın renklerini gösterir;
+  // diğer sayfalarda kullanıcının kendi takım renkleri kullanılır.
+  const viewedTeamId = (() => {
+    const m = pathname?.match(/^\/takim\/([^/?#]+)/);
+    return m ? decodeURIComponent(m[1]) : null;
+  })();
+  const [viewedColors, setViewedColors] = useState<{ id: string; c1: string; c2: string } | null>(null);
+  useEffect(() => {
+    if (!viewedTeamId) {
+      setViewedColors(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("team_color1, team_color2")
+        .eq("id", viewedTeamId)
+        .maybeSingle();
+      if (cancelled || !data) return;
+      const hex = /^#[0-9a-fA-F]{6}$/;
+      setViewedColors({
+        id: viewedTeamId,
+        c1: hex.test(data.team_color1 ?? "") ? (data.team_color1 as string) : "#123524",
+        c2: hex.test(data.team_color2 ?? "") ? (data.team_color2 as string) : "#E8C766",
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [viewedTeamId]);
+  const stripColors = viewedTeamId && viewedColors?.id === viewedTeamId ? viewedColors : teamColors;
 
   // Onay bekleyen kullanıcı: onaylanınca sayfa kendiliğinden açılsın.
   useEffect(() => {
@@ -236,22 +270,22 @@ export function AppHeader() {
       <div
         className="flex items-center justify-center gap-2 px-2 py-2"
         style={{
-          background: teamColors.c1,
-          borderTop: `4px solid ${teamColors.c2}`,
-          borderBottom: `4px solid ${teamColors.c2}`,
+          background: stripColors.c1,
+          borderTop: `4px solid ${stripColors.c2}`,
+          borderBottom: `4px solid ${stripColors.c2}`,
         }}
       >
         <Link
           href="/puanlarim"
           className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] bg-white"
-          style={{ color: teamColors.c1, borderBottomColor: teamColors.c2 }}
+          style={{ color: stripColors.c1, borderBottomColor: stripColors.c2 }}
         >
           Puanlarım
         </Link>
         <Link
           href="/siralama"
           className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] bg-white"
-          style={{ color: teamColors.c1, borderBottomColor: teamColors.c2 }}
+          style={{ color: stripColors.c1, borderBottomColor: stripColors.c2 }}
         >
           Lig Sıralaması
         </Link>
