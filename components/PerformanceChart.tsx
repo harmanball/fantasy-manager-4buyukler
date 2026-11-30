@@ -7,7 +7,7 @@ import { fetchUserWeeklyRanks } from "@/lib/weeklyRanks";
 // maxByWeek: hafta numarası -> o haftada alınabilecek en yüksek puan (isteğe bağlı).
 // Verilirse grafiğe altın renkli kesikli ikinci bir çizgi eklenir.
 export function PerformanceChart({
-  data,
+  data: allData,
   maxByWeek,
   userId,
 }: {
@@ -15,6 +15,10 @@ export function PerformanceChart({
   maxByWeek?: Record<number, number>;
   userId?: string; // verilirse altta "Haftalık sıra" şeridi çizilir
 }) {
+  // Sezon yarısı: 1. yarı = 1-17. haftalar, 2. yarı = 18-34. haftalar. Açılışta en son oynanan haftanın yarısı.
+  const lastWeekNo = allData.length ? Math.max(...allData.map((d) => d.weekNumber)) : 1;
+  const [half, setHalf] = useState<1 | 2>(lastWeekNo > 17 ? 2 : 1);
+  const data = allData.filter((d) => (half === 1 ? d.weekNumber <= 17 : d.weekNumber >= 18));
   const [rankInfo, setRankInfo] = useState<{ ranks: Record<number, number>; teamCount: number } | null>(null);
   useEffect(() => {
     if (!userId) return;
@@ -25,12 +29,33 @@ export function PerformanceChart({
     return () => { cancelled = true; };
   }, [userId]);
 
+  const halfButtons = (
+    <div className="mb-2 flex gap-1.5">
+      {([1, 2] as const).map((h) => (
+        <button
+          key={h}
+          type="button"
+          onClick={() => setHalf(h)}
+          aria-pressed={half === h}
+          className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
+            half === h ? "border-pitch bg-pitch text-ivory" : "border-charcoal/20 text-charcoal"
+          }`}
+        >
+          Sezon {h}. Yarı
+        </button>
+      ))}
+    </div>
+  );
+
   if (data.length < 2) {
     return (
-      <div className="rounded-lg border border-charcoal/10 bg-white p-4 text-center">
+      <div className="rounded-lg border border-charcoal/10 bg-white p-4">
         <p className="font-display mb-1 text-sm font-semibold">Haftalık formun</p>
-        <p className="text-xs text-foreground/50">
-          En az 2 hafta tamamlanınca formun burada bir grafikle görünecek.
+        {halfButtons}
+        <p className="text-center text-xs text-foreground/50">
+          {allData.length < 2
+            ? "En az 2 hafta tamamlanınca formun burada bir grafikle görünecek."
+            : `Sezon ${half}. yarıda henüz yeterli hafta yok.`}
         </p>
       </div>
     );
@@ -78,7 +103,8 @@ export function PerformanceChart({
   return (
     <div className="rounded-lg border border-charcoal/10 bg-white p-4">
       <p className="font-display mb-1 text-sm font-semibold">Haftalık formun</p>
-      <p className="mb-1 text-[11px] text-foreground/40">Son {data.length} hafta</p>
+      <p className="mb-2 text-[11px] text-foreground/40">Sezon {half}. yarı · {data.length} hafta</p>
+      {halfButtons}
       {(hasMax || hasRank) && (
         <div className="mb-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[10.5px] text-foreground/60">
           <span className="flex items-center gap-1.5">
