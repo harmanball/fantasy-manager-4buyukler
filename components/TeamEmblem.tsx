@@ -184,6 +184,150 @@ function renderShape(emblem: EmblemId, a: string, b: string) {
           />
         </>
       );
+    case "moon":
+      return (
+        <>
+          <circle cx="36" cy="36" r="32" fill={a} />
+          <circle cx="33" cy="36" r="19" fill={b} />
+          <circle cx="40" cy="32" r="16" fill={a} />
+          <path d="M52 22 L54 28 L60 28 L55 32 L57 38 L52 34 L47 38 L49 32 L44 28 L50 28 Z" fill={b} />
+        </>
+      );
+    case "sun":
+      return (
+        <>
+          <circle cx="36" cy="36" r="32" fill={a} />
+          <circle cx="36" cy="36" r="11" fill={b} />
+          {Array.from({ length: 8 }, (_, i) => {
+            const ang = (i * Math.PI) / 4;
+            return (
+              <line
+                key={i}
+                x1={36 + Math.cos(ang) * 17}
+                y1={36 + Math.sin(ang) * 17}
+                x2={36 + Math.cos(ang) * 25}
+                y2={36 + Math.sin(ang) * 25}
+                stroke={b}
+                strokeWidth={4}
+                strokeLinecap="round"
+              />
+            );
+          })}
+        </>
+      );
+    case "heart":
+      return (
+        <>
+          <circle cx="36" cy="36" r="32" fill={a} />
+          <path d="M36 54 C16 42 18 24 28 23 C33 23 36 27 36 30 C36 27 39 23 44 23 C54 24 56 42 36 54 Z" fill={b} />
+        </>
+      );
+    case "sword":
+      return (
+        <>
+          <circle cx="36" cy="36" r="32" fill={a} />
+          <path d="M36 11 L41 18 V43 H31 V18 Z" fill={b} />
+          <rect x="22" y="43" width="28" height="5" rx="2" fill={b} />
+          <rect x="33.5" y="48" width="5" height="9" fill={b} />
+          <circle cx="36" cy="60" r="3.5" fill={b} />
+        </>
+      );
+    case "mountain":
+      return (
+        <>
+          <circle cx="36" cy="36" r="32" fill={a} />
+          <path d="M11 54 L28 25 L38 41 L46 31 L61 54 Z" fill={b} />
+          <path d="M28 25 L34 35 L28 32 L22 35 Z" fill={a} opacity={0.45} />
+        </>
+      );
+    case "castle":
+      return (
+        <>
+          <circle cx="36" cy="36" r="32" fill={a} />
+          <path d="M19 55 V27 H26 V33 H31 V27 H41 V33 H46 V27 H53 V55 Z" fill={b} />
+          <path d="M31 55 V45 A5 5 0 0 1 41 45 V55 Z" fill={a} />
+        </>
+      );
+    case "paw":
+      return (
+        <>
+          <circle cx="36" cy="36" r="32" fill={a} />
+          <ellipse cx="36" cy="46" rx="12" ry="9.5" fill={b} />
+          <circle cx="21" cy="35" r="5.5" fill={b} />
+          <circle cx="30" cy="24" r="6" fill={b} />
+          <circle cx="42" cy="24" r="6" fill={b} />
+          <circle cx="51" cy="35" r="5.5" fill={b} />
+        </>
+      );
+    case "cross":
+      return (
+        <>
+          <circle cx="36" cy="36" r="32" fill={a} />
+          <rect x="29.5" y="13" width="13" height="46" rx="2" fill={b} />
+          <rect x="13" y="29.5" width="46" height="13" rx="2" fill={b} />
+        </>
+      );
+    case "chevron":
+      return (
+        <>
+          <circle cx="36" cy="36" r="32" fill={a} />
+          <path d="M16 20 L36 36 L56 20 L56 29 L36 45 L16 29 Z" fill={b} />
+          <path d="M16 38 L36 54 L56 38 L56 47 L36 63 L16 47 Z" fill={b} opacity={0.6} />
+        </>
+      );
+    case "stripes":
+      return (
+        <>
+          <rect x="10" y="8" width="52" height="56" rx="12" fill={a} />
+          <rect x="22" y="8" width="9" height="56" fill={b} />
+          <rect x="41" y="8" width="9" height="56" fill={b} />
+        </>
+      );
+    case "split":
+      return (
+        <>
+          <circle cx="36" cy="36" r="32" fill={a} />
+          <path d="M13.4 58.6 A32 32 0 0 1 58.6 13.4 Z" fill={b} opacity={0.85} />
+          <circle cx="36" cy="36" r="32" fill="none" stroke={b} strokeWidth={3} />
+        </>
+      );
+    case "checker":
+      return (
+        <>
+          <rect x="9" y="9" width="54" height="54" fill={a} />
+          <rect x="9" y="9" width="27" height="27" fill={b} />
+          <rect x="36" y="36" width="27" height="27" fill={b} />
+        </>
+      );
+    case "pentagon":
+      return (
+        <>
+          <path d="M36 4 L67 27 L55 63 L17 63 L5 27 Z" fill={a} />
+          <path d="M36 4 L67 27 L55 63 L36 63 Z" fill={b} opacity={0.55} />
+        </>
+      );
+    case "octagon":
+      return (
+        <>
+          <path d="M24 5 H48 L67 24 V48 L48 67 H24 L5 48 V24 Z" fill={a} />
+          <path d="M26 14 H46 L58 26 V46 L46 58 H26 L14 46 V26 Z" fill="none" stroke={b} strokeWidth={3.5} />
+        </>
+      );
+    case "triangle":
+      return (
+        <>
+          <path d="M36 5 L68 61 H4 Z" fill={a} />
+          <path d="M36 25 L52 53 H20 Z" fill={b} />
+        </>
+      );
+    case "ring":
+      return (
+        <>
+          <circle cx="36" cy="36" r="32" fill={a} />
+          <circle cx="36" cy="36" r="23" fill="none" stroke={b} strokeWidth={4.5} />
+          <circle cx="36" cy="36" r="12" fill={b} />
+        </>
+      );
     case "target":
     default:
       return (
