@@ -266,7 +266,7 @@ export function AppHeader() {
           {session && <NotificationBell />}
 
           {session && myEmblem && (
-            <Link href="/kadro" aria-label="Takım logosu" className="flex shrink-0 items-center">
+            <Link href="/profil" aria-label="Profil" title="Profil" className="flex shrink-0 items-center">
               <TeamEmblem emblem={myEmblem} color1={teamColors.c1} color2={teamColors.c2} size={34} />
             </Link>
           )}
