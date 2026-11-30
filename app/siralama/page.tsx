@@ -18,7 +18,6 @@ import { fetchWeekTopPlayer } from "@/lib/teamOfWeek";
 import { AppHeader } from "@/components/AppHeader";
 import { PageHeader } from "@/components/PageHeader";
 import { SkeletonRow } from "@/components/Skeleton";
-import { shareText, getSiteUrl } from "@/lib/share";
 import { TeamEmblem } from "@/components/TeamEmblem";
 import { JerseyIcon } from "@/components/JerseyIcon";
 import { EmblemId } from "@/lib/emblems";
@@ -76,6 +75,7 @@ type FilterValue = "total" | "weekly_wins" | "last" | "half1" | "half2" | number
 export default function SiralamaPage() {
   const { session } = useSession();
   const [rows, setRows] = useState<LeaderboardRowWithTrend[]>([]);
+  const [winsUpToWeek, setWinsUpToWeek] = useState<number | null>(null);
   const [weeklyWinRows, setWeeklyWinRows] = useState<WeeklyWinRow[]>([]);
   const [weeks, setWeeks] = useState<FinishedGameweek[]>([]);
   const [selectedFilter, setSelectedFilter] = useState<FilterValue>("half1");
@@ -156,9 +156,12 @@ export default function SiralamaPage() {
     // geçici lideri hafta kapanana kadar birincilik sayısına eklenmez.
     const { data: finishedRows } = await supabase
       .from("gameweeks")
-      .select("id")
+      .select("id, week_number")
       .eq("status", "finished");
     const finishedIds = new Set((finishedRows ?? []).map((g) => g.id as number));
+    setWinsUpToWeek(
+      (finishedRows ?? []).reduce((m, g) => Math.max(m, g.week_number as number), 0) || null
+    );
 
     const winCounts = new Map<string, number>();
     for (const w of weeks) {
@@ -243,47 +246,6 @@ export default function SiralamaPage() {
   const myWinRow = myRowIndexInWins >= 0 ? weeklyWinRows[myRowIndexInWins] : null;
   const myRow = myRowIndexInRows >= 0 ? rows[myRowIndexInRows] : null;
   const myRank = myRowIndex >= 0 ? myRowIndex + 1 : null;
-
-  function handleShareRank() {
-    if (!myRank) return;
-
-    if (isWeeklyWins) {
-      if (!myWinRow) return;
-      const shareUrl = `${getSiteUrl()}/paylas/siralama?rank=${myRank}&points=${
-        myWinRow.winCount
-      }&name=${encodeURIComponent(
-        myWinRow.squad_name || myWinRow.username
-      )}&scope=${encodeURIComponent("haftalık birincilik sayısında")}`;
-      shareText(
-        `Fantasy Manager: 4 Büyükler'de haftalık birincilik sayısında #${myRank}. sıradayım, ${myWinRow.winCount} kez 1. oldum! ${shareUrl}`
-      );
-      return;
-    }
-
-    if (!myRow) return;
-    const scopeWeekId = selectedFilter === "last" ? lastClosed?.id : selectedFilter;
-    const scopeText =
-      selectedFilter === "total"
-        ? "genel toplamda"
-        : selectedFilter === "half1"
-        ? "sezonun 1. yarısında"
-        : selectedFilter === "half2"
-        ? "sezonun 2. yarısında"
-        : weeks.find((w) => w.id === scopeWeekId)?.name ||
-          `${weeks.find((w) => w.id === scopeWeekId)?.week_number ?? lastClosed?.week_number ?? ""}. haftada`;
-
-    // Metindeki link artık ana sayfa değil, sonucu görsel bir önizlemeyle
-    // (WhatsApp/OG kartı) gösteren ayrı bir paylaşım sayfası.
-    const shareUrl = `${getSiteUrl()}/paylas/siralama?rank=${myRank}&points=${
-      myRow.total_points
-    }&name=${encodeURIComponent(myRow.squad_name || myRow.username)}&scope=${encodeURIComponent(
-      scopeText
-    )}`;
-
-    shareText(
-      `Fantasy Manager: 4 Büyükler lig sıralamasında ${scopeText} #${myRank}. sıradayım, ${myRow.total_points} puanla! ${shareUrl}`
-    );
-  }
 
   return (
     <>
@@ -463,8 +425,9 @@ export default function SiralamaPage() {
 
       {isWeeklyWins && (
         <p className="text-center text-[11px] text-foreground/45">
-          Her hafta en yüksek puanı alan kişiye +1 yazılır. Eşitlikte genel
-          toplam puan belirleyicidir.
+          {winsUpToWeek ? `${winsUpToWeek}. Hafta sıralaması. ` : ""}Her hafta en
+          yüksek puanı alan kişiye +1 yazılır. Eşitlikte genel toplam puan
+          belirleyicidir.
         </p>
       )}
 
@@ -635,16 +598,6 @@ export default function SiralamaPage() {
         </p>
       )}
 
-      {!loading &&
-        myRank &&
-        (isWeeklyWins ? myWinRow : myRow) && (
-          <button
-            onClick={handleShareRank}
-            className="rounded-lg border border-charcoal/15 py-2.5 text-sm font-medium text-foreground hover:bg-charcoal/5"
-          >
-            Sıralamamı paylaş
-          </button>
-        )}
       </div>
       </main>
     </>
