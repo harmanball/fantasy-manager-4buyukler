@@ -3,7 +3,7 @@
 // (ör. "harf:altigen:SB") mevcut `emblem` alanına yazılır. Zemin rengi = team_color1,
 // yazı rengi = team_color2 (mevcut renk alanları).
 
-export const LETTER_SHAPES = ["yuvarlak", "kalkan", "serit", "altigen"] as const;
+export const LETTER_SHAPES = ["yuvarlak", "kalkan", "serit", "altigen", "kare", "baklava", "oval", "sekizgen"] as const;
 export type LetterShape = (typeof LETTER_SHAPES)[number];
 
 export const LETTER_SHAPE_LABELS: Record<LetterShape, string> = {
@@ -11,6 +11,10 @@ export const LETTER_SHAPE_LABELS: Record<LetterShape, string> = {
   kalkan: "Kalkan",
   serit: "Şerit",
   altigen: "Altıgen",
+  kare: "Kare",
+  baklava: "Baklava",
+  oval: "Oval",
+  sekizgen: "Sekizgen",
 };
 
 const PREFIX = "harf:";
