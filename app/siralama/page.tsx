@@ -6,6 +6,7 @@ import {
   fetchLeaderboardWithTrend,
   fetchGameweekLeaderboard,
   fetchLastClosedGameweek,
+  fetchLastFinishedGameweek,
   fetchHalfLeaderboard,
   LeaderboardRowWithTrend,
 } from "@/lib/leaderboard";
@@ -120,7 +121,7 @@ export default function SiralamaPage() {
   async function loadHighlights(): Promise<WeeklyHighlights> {
     // Sadece admin tarafından KAPATILMIŞ haftalar sergilenir; hafta kapanmadan
     // (ör. sadece bir maç oynandıysa) bir önceki kapanmış hafta görünür.
-    const lastWeek = await fetchLastClosedGameweek();
+    const lastWeek = await fetchLastFinishedGameweek();
     if (!lastWeek) return { teamOfWeek: null, playerOfWeek: null };
 
     const weekRows = await fetchGameweekLeaderboard(lastWeek.id);
