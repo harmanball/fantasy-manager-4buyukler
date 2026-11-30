@@ -197,7 +197,7 @@ export default function TakimPage() {
         </div>
       )}
 
-      {weeklySeries.length >= 2 && <PerformanceChart data={weeklySeries} maxByWeek={maxByWeek} />}
+      {weeklySeries.length >= 2 && <PerformanceChart data={weeklySeries} maxByWeek={maxByWeek} userId={targetUserId} />}
 
       <PredictionsView
         userId={targetUserId}
