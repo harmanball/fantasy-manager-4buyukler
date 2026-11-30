@@ -25,6 +25,19 @@ const NAV_ITEMS: { href: string; label: string; icon: IconName }[] = [
   { href: "/profil", label: "Profil", icon: "user" },
 ];
 
+// Hex rengin algısal parlaklığı (0-255). Buton yazı rengini seçmek için.
+function luminance(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+}
+// Beyaz butonun üstünde okunur yazı rengi: Ana renk koyuysa o, değilse Vurgu/siyah.
+function readableInk(c1: string, c2: string): string {
+  if (luminance(c1) < 150) return c1;
+  return luminance(c2) < 150 ? c2 : "#111111";
+}
+// Şeridin iki ucundaki hız çizgileri (kuyruğu silinen yatay çizgiler) — [merkezden dikey kayma px, uzunluk px]
+const SPEED_LINES: [number, number][] = [[-14, 42], [-3, 32], [8, 48]];
+
 function PitchLogo() {
   return (
     <svg
@@ -266,32 +279,48 @@ export function AppHeader() {
         </div>
       </header>
 
-      {/* Takım renkli şerit: zemin = Ana renk, üst-alt ince çizgi = Vurgu rengi */}
+      {/* Takım renkli şerit: zemin = Ana renk, üst-alt çizgi + iki uçta simetrik hız çizgileri = Vurgu rengi */}
       <div
-        className="flex items-center justify-center gap-2 px-2 py-2"
+        className="relative flex items-center justify-center gap-2 overflow-hidden px-9 py-2"
         style={{
           background: stripColors.c1,
           borderTop: `4px solid ${stripColors.c2}`,
           borderBottom: `4px solid ${stripColors.c2}`,
         }}
       >
+        {SPEED_LINES.map(([dy, w]) => (
+          <span
+            key={`l${dy}`}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 h-[5px]"
+            style={{ top: `calc(50% + ${dy}px)`, width: w, background: `linear-gradient(90deg, ${stripColors.c2}, ${stripColors.c2}00)` }}
+          />
+        ))}
+        {SPEED_LINES.map(([dy, w]) => (
+          <span
+            key={`r${dy}`}
+            aria-hidden="true"
+            className="pointer-events-none absolute right-0 h-[5px]"
+            style={{ top: `calc(50% + ${dy}px)`, width: w, background: `linear-gradient(270deg, ${stripColors.c2}, ${stripColors.c2}00)` }}
+          />
+        ))}
         <Link
           href="/puanlarim"
-          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] bg-white"
-          style={{ color: stripColors.c1, borderBottomColor: stripColors.c2 }}
+          className="relative whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px]"
+          style={{ color: readableInk(stripColors.c1, stripColors.c2), borderBottomColor: stripColors.c2 }}
         >
           Puanlarım
         </Link>
         <Link
           href="/siralama"
-          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] bg-white"
-          style={{ color: stripColors.c1, borderBottomColor: stripColors.c2 }}
+          className="relative whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px]"
+          style={{ color: readableInk(stripColors.c1, stripColors.c2), borderBottomColor: stripColors.c2 }}
         >
           Lig Sıralaması
         </Link>
         <Link
           href="/lig-gazetesi"
-          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px] border-[#8f1414] bg-gradient-to-b from-[#ef4444] to-[#c81e1e] text-white"
+          className="relative whitespace-nowrap rounded-lg border-b-[3px] border-[#8f1414] bg-gradient-to-b from-[#ef4444] to-[#c81e1e] px-2.5 py-1.5 text-xs font-bold text-white active:translate-y-[2px] active:border-b-[1px]"
         >
           Lig Gazetesi
         </Link>
