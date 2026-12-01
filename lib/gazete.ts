@@ -2468,7 +2468,7 @@ function buildPressStory(data: GazeteData, W: WeekInfo[]): Story | null {
   const n = qa.length;
   return {
     id: "press",
-    kicker: "Basın toplantısı",
+    kicker: "Soru & cevap",
     headline:
       n === 1
         ? [{ text: "Basın toplantısında " }, { text: "1 soru, 1 cevap", hot: true }]
@@ -2568,11 +2568,11 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
     ["Tribün Magazin", ["motm", "gentle"]],
     [predFallback ? `Tahmin Köşesi · ${predLatest.weekNumber}. hafta` : "Tahmin Köşesi", ["predresults", "predfeed"]],
     ["Meydan Okuma", ["challengeresults"]],
-    ["Basın Toplantısı", ["press"]],
     ["Tribün Sloganları", ["slogans"]],
     ["Haftanın Takımı", ["teamofweek"]],
     [`Kadrolar Açıldı · ${pickLabel}`, ["picksolo", "picktwins"]],
     ["Sezon Rekorları", ["records"]],
+    ["Basın Toplantısı", ["press"]],
   ];
 
   const sections: Section[] = [];
