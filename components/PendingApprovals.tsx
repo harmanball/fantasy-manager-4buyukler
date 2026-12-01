@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { NOTIF_CHANGED } from "@/lib/gazeteBildirim";
 
 interface Pending {
   id: string;
@@ -31,6 +32,13 @@ export function PendingApprovals() {
     load();
   }, [load]);
 
+  // Zilden gelindiyse bu bölüme kaydır (liste yüklendikten sonra).
+  useEffect(() => {
+    if (list !== null && typeof window !== "undefined" && window.location.hash === "#uyelik-onayi") {
+      document.getElementById("uyelik-onayi")?.scrollIntoView({ block: "start" });
+    }
+  }, [list]);
+
   async function act(p: Pending, ok: boolean) {
     const name = p.squad_name || p.username || p.email || "bu kişi";
     if (!ok && !window.confirm(`${name} reddedilecek ve hesabı silinecek. Emin misin?`)) return;
@@ -42,13 +50,14 @@ export function PendingApprovals() {
     else {
       setMsg(ok ? `${name} onaylandı.` : `${name} reddedildi.`);
       await load();
+      if (typeof window !== "undefined") window.dispatchEvent(new Event(NOTIF_CHANGED)); // zil güncellensin
     }
   }
 
   if (list === null) return null;
 
   return (
-    <section className="mb-4 rounded-lg border border-charcoal/15 bg-white p-4">
+    <section id="uyelik-onayi" className="mb-4 scroll-mt-24 rounded-lg border border-charcoal/15 bg-white p-4">
       <div className="mb-2 flex items-center gap-2">
         <h2 className="font-display text-base font-semibold">Üyelik onayı</h2>
         {list.length > 0 && (
@@ -62,8 +71,12 @@ export function PendingApprovals() {
           {list.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-2 py-2.5">
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold">{p.squad_name || p.username || "İsimsiz takım"}</div>
+                <div className="truncate text-sm font-semibold">
+                  <span className="mr-1 text-[11px] font-medium text-charcoal/50">Takım:</span>
+                  {p.squad_name || <span className="font-normal italic text-charcoal/50">takım adı girilmemiş</span>}
+                </div>
                 <div className="truncate text-xs text-charcoal/60">
+                  {p.username ? `${p.username} · ` : ""}
                   {p.email} · {new Date(p.created_at).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })}
                 </div>
               </div>
