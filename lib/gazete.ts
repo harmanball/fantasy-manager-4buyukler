@@ -381,6 +381,7 @@ export interface Story {
   after?: string;
   bars?: { label: string; pct: number }[];
   rows?: { team: GazeteTeam; label: string; value: string }[];
+  formgroups?: { formation: string; teams: GazeteTeam[] }[]; // diziliş → takımlar
   race?: { team: GazeteTeam; points: number; pct: number }[];
   quote?: Part[];
   fbars?: { label: string; pct: number; right: string; hot?: boolean }[];
@@ -1478,17 +1479,20 @@ function buildStories(data: GazeteData, W: WeekInfo[], facts: Facts, seed: numbe
     for (const x of F.latest) cnt.set(x.formation, (cnt.get(x.formation) ?? 0) + 1);
     const ordered = [...cnt.entries()].sort((a, b) => b[1] - a[1]);
     const top = ordered[0];
-    const rows = F.latest
-      .map((x) => ({ team: T(x.userId), formation: x.formation }))
-      .filter((x): x is { team: GazeteTeam; formation: string } => !!x.team)
-      .sort((a, b) => (cnt.get(b.formation) ?? 0) - (cnt.get(a.formation) ?? 0) || a.formation.localeCompare(b.formation) || a.team.name.localeCompare(b.team.name, "tr"))
-      .map((x) => ({ team: x.team, label: x.formation, value: "" }));
+    const groups = ordered.map(([formation]) => ({
+      formation,
+      teams: F.latest
+        .filter((x) => x.formation === formation)
+        .map((x) => T(x.userId))
+        .filter((t): t is GazeteTeam => !!t)
+        .sort((a, b) => a.name.localeCompare(b.name, "tr")),
+    })).filter((g) => g.teams.length > 0);
     add({
       id: "formweek",
       kicker: `${latest.weekNumber}. hafta dizilişleri`,
       headline: [{ text: "Bu hafta en çok " }, { text: top[0], hot: true }, { text: ` oynandı: ${top[1]} takım bu dizilişle çıktı` }],
-      deck: `${latest.weekNumber}. haftada hangi takım hangi dizilişle oynadı.`,
-      rows,
+      deck: `${latest.weekNumber}. haftada hangi diziliş, hangi takımlar.`,
+      formgroups: groups,
       full: true,
     });
   }
