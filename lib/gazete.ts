@@ -1513,19 +1513,15 @@ function buildStories(data: GazeteData, W: WeekInfo[], facts: Facts, seed: numbe
 
 // ───────────────────────── Tahmin Köşesi ─────────────────────────
 
-// Kademeli puanlama:
-//  5 tam skor · 3 sonuç + averaj · 2 sonuç + bir takımın golü · 1 sadece sonuç
-//  1 sonuç yanlış ama bir takımın gol sayısı doğru · 0 diğerleri
+// Tahmin puanlaması (kesin karar):
+//  Tam skor = 5 puan. Aksi halde: doğru sonuç (1/X/2) = 2 puan + her takımın gol sayısını bilmek = 1 puan.
+//  Örnek: maç 2-1, tahmin 2-0 → sonuç doğru (2) + 2 golü bilmek (1) = 3 puan. Tahmin 2-1 olsaydı 5 puan.
 function predPoints(tg: number, og: number, ts: number, os: number): number {
   if (tg === ts && og === os) return 5;
-  const oneGoal = tg === ts || og === os;
-  if (Math.sign(tg - og) === Math.sign(ts - os)) {
-    if (tg - og === ts - os) return 3;
-    return oneGoal ? 2 : 1;
-  }
-  return oneGoal ? 1 : 0;
+  const resultRight = Math.sign(tg - og) === Math.sign(ts - os);
+  return (resultRight ? 2 : 0) + (tg === ts ? 1 : 0) + (og === os ? 1 : 0);
 }
-const PRED_RULE = "Tam skor 5, sonuç + averaj 3, sonuç + bir takımın golü 2, sadece sonuç 1, sadece gol sayısı 1 puan.";
+const PRED_RULE = "Tam skor 5 puan. Aksi halde doğru sonuç (galibiyet/beraberlik) 2, her takımın gol sayısı 1 puan.";
 
 interface PredWeek {
   userId: string;
