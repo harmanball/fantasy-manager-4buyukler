@@ -2450,7 +2450,7 @@ function buildChallengeResults(data: GazeteData, W: WeekInfo[]): Story | null {
     (leader ? ` Sezon boyu meydan okuma lideri: ${T(leader[0])!.name} (${leader[1]} galibiyet).` : "");
   return {
     id: "challengeresults",
-    kicker: "Meydan okuma sonuçları",
+    kicker: "Geçen haftanın meydan okuma sonuçları",
     headline,
     deck,
     table: { head: ["Meydan okuyan", "Rakip", "Puanlar", "Kazanan"], rows },
