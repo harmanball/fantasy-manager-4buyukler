@@ -1386,12 +1386,33 @@ function buildStories(data: GazeteData, W: WeekInfo[], facts: Facts, seed: numbe
       const team = uid ? T(uid) : undefined;
       if (team) rows.push({ team, label, value });
     };
-    addRow(facts.bestWeek?.userId, "En yüksek hafta", facts.bestWeek ? `${facts.bestWeek.value} · ${facts.bestWeek.weekLabel}` : "");
-    addRow(facts.worstWeek?.userId, "En düşük hafta", facts.worstWeek ? `${facts.worstWeek.points} · ${facts.worstWeek.weekLabel}` : "");
-    addRow(facts.collector[0]?.userId, "En çok farklı oyuncu", String(facts.collector[0]?.value ?? ""));
+    addRow(facts.bestWeek?.userId, "En yüksek puan", facts.bestWeek ? `${facts.bestWeek.value} · ${facts.bestWeek.weekLabel}` : "");
+    addRow(facts.worstWeek?.userId, "En düşük puan", facts.worstWeek ? `${facts.worstWeek.points} · ${facts.worstWeek.weekLabel}` : "");
+    // En uzun liderlik: genel sıralamada üst üste en çok hafta zirvede kalan
+    {
+      const ranksAll = cumulativeTotals(data, W).map((c) => rankedUsers(data, c));
+      let bestRun: { userId: string; len: number } | null = null;
+      let curId: string | undefined;
+      let curLen = 0;
+      for (const r of ranksAll) {
+        const top = r[0];
+        if (!top) {
+          curId = undefined;
+          curLen = 0;
+          continue;
+        }
+        if (top === curId) curLen += 1;
+        else {
+          curId = top;
+          curLen = 1;
+        }
+        if (!bestRun || curLen > bestRun.len) bestRun = { userId: top, len: curLen };
+      }
+      if (bestRun && bestRun.len >= 1) addRow(bestRun.userId, "En uzun liderlik", `${bestRun.len} hafta`);
+    }
+    addRow(facts.collector[0]?.userId, "En çok futbolcu kullanan", facts.collector[0] ? `${facts.collector[0].value} futbolcu` : "");
     addRow(facts.champions[0]?.userId, "En çok hafta birinciliği", `${facts.champions[0]?.value ?? ""} hafta`);
     addRow(facts.comeback?.userId, "En büyük yükseliş", facts.comeback ? `+${facts.comeback.gain} puan` : "");
-    addRow(facts.closestWeek?.userId, "En yakın hafta", facts.closestWeek ? `${facts.closestWeek.diff} puan · ${facts.closestWeek.weekLabel}` : "");
     if (rows.length > 0)
       add({ id: "records", kicker: "Rekorlar tablosu", headline: [{ text: "Sezonun rekorları bir arada" }], rows, full: true });
   }
