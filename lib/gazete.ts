@@ -381,6 +381,7 @@ export interface Story {
   after?: string;
   bars?: { label: string; pct: number }[];
   rows?: { team: GazeteTeam; label: string; value: string }[];
+  peak?: { leader: GazeteTeam; second: GazeteTeam; gap: number }; // Zirvenin sahibi görseli
   duels?: { challenger: GazeteTeam; rival: GazeteTeam; cs: number; rs: number }[]; // meydan okuma afişleri
   formgroups?: { formation: string; teams: GazeteTeam[] }[]; // diziliş → takımlar
   race?: { team: GazeteTeam; points: number; pct: number }[];
@@ -1970,6 +1971,7 @@ function buildLeaderHero(data: GazeteData, W: WeekInfo[]): Story | null {
     id: "leader",
     kicker: "Manşet · Zirvenin sahibi",
     team: t,
+    peak: { leader: t, second, gap },
     headline,
     deck,
     stats: [
