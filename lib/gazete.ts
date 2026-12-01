@@ -1188,7 +1188,7 @@ function buildStories(data: GazeteData, W: WeekInfo[], facts: Facts, seed: numbe
     const top = facts.ownership[0];
     add({
       id: "crowd",
-      kicker: "Kalabalık seçimi",
+      kicker: "En çok tercih edilenler",
       headline: [{ text: "Kadroların gözdesi: " }, { text: `${top.label} %${top.pct}`, hot: true }, { text: " ile zirvede" }],
       deck: "En çok kadroda bulunan oyuncular — her çubuk, o oyuncuyu kadrosuna alan takımların yüzdesi.",
       bars: facts.ownership,
@@ -2382,7 +2382,7 @@ function buildTeamOfWeekStory(data: GazeteData, W: WeekInfo[]): Story | null {
   const clubs = new Set(tow.players.map((p) => p.team)).size;
   return {
     id: "teamofweek",
-    kicker: "Haftanın en iyi 11’i",
+    kicker: "Haftanın Karması",
     headline: [
       { text: `${latest.weekNumber}. haftanın ` },
       { text: "rüya takımı", hot: true },
@@ -2560,13 +2560,12 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
 
   const layout: [string, string[]][] = [
     ["Haftanın Haberi", ["weeknews"]],
-    ["Puan Durumu", ["bestweek", "comeback", "worst", "champion", "riser", "race", "rankmove", "weekstar"]],
-    ["Kadro Köşesi", ["crowd", "motm", "gentle", "picksolo", "picktwins"]],
+    ["Puan Durumu", ["bestweek", "comeback", "worst", "champion", "riser", "race", "rankmove"]],
+    ["Kadro Köşesi", ["weekstar", "teamofweek", "crowd", "motm", "gentle", "picksolo", "picktwins"]],
     ["Diziliş Servisi", ["formloyal", "formweek", "formmatrix"]],
     [predFallback ? `Tahmin Köşesi · ${predLatest.weekNumber}. hafta` : "Tahmin Köşesi", ["predresults", "predfeed"]],
     ["Meydan Okuma", ["challengeresults"]],
     ["Tribün Sloganları", ["slogans"]],
-    ["Haftanın Karması", ["teamofweek"]],
     ["Sezon Rekorları", ["records"]],
     ["Basın Toplantısı", ["press"]],
   ];
