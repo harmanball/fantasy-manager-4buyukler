@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { TeamEmblem } from "@/components/TeamEmblem";
 import type { GazeteTeam } from "@/lib/gazete";
 
-// "Zirvenin sahibi" görseli: gece dağı, lider en yüksek zirvede büyük bayrağında kendi amblemiyle,
+// "Zirvenin sahibi" görseli: gece dağı, lider en yüksek zirvede büyük bayrağında kendi amblemiyle
+// (bayrak zemini takım rengi, amblem çerçevesiz),
 // ikinci takım daha alçak zirvede; arada genel puan farkı yazar.
 const MOUNT = "-50,675 150,530 330,420 500,530 640,250 780,420 900,370 1050,480 1250,675";
 const STARS: [number, number, number][] = [
@@ -32,12 +33,12 @@ export function LeaderPeak({ leader, second, gap }: { leader: GazeteTeam; second
 
   const emblemAt = (cx: number, cy: number, size: number, t: GazeteTeam) => (
     <div
-      className="pointer-events-none absolute flex items-center justify-center rounded-full bg-white/95"
+      className="pointer-events-none absolute flex items-center justify-center"
       style={{
         left: cx * k,
         top: cy * k,
-        width: (size + 14) * k,
-        height: (size + 14) * k,
+        width: size * k,
+        height: size * k,
         transform: "translate(-50%,-50%)",
       }}
     >
@@ -79,10 +80,10 @@ export function LeaderPeak({ leader, second, gap }: { leader: GazeteTeam; second
         </text>
         {/* ikinci bayrak */}
         <line x1={S.x} y1={S.peak} x2={S.x} y2={S.pole} stroke="#ddd" strokeWidth="5" />
-        <rect x={S.x} y={S.pole} width={S.w} height={S.h} rx="5" fill={second.color1} stroke="#ffe9a6" strokeWidth="3" />
+        <rect x={S.x} y={S.pole} width={S.w} height={S.h} rx="5" fill={second.color1} />
         {/* lider bayrağı */}
         <line x1={L.x} y1={L.peak} x2={L.x} y2={L.pole} stroke="#ddd" strokeWidth="6" />
-        <rect x={L.x} y={L.pole} width={L.w} height={L.h} rx="6" fill={leader.color1} stroke="#ffe9a6" strokeWidth="4" />
+        <rect x={L.x} y={L.pole} width={L.w} height={L.h} rx="6" fill={leader.color1} />
         <path d="M0,675 V630 Q300,600 600,640 T1200,620 V675Z" fill="#0b1330" />
       </svg>
       {emblemAt(L.x + L.w / 2, L.pole + L.h / 2, L.em, leader)}
