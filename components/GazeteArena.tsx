@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { TeamEmblem } from "@/components/TeamEmblem";
 import type { GazeteTeam } from "@/lib/gazete";
 import {
@@ -54,7 +54,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 const cardCls = "mb-3 flex flex-col gap-2.5 rounded-sm border border-charcoal/20 bg-white/60 p-3";
 const kickerCls = "text-[10.5px] font-bold uppercase tracking-wider text-red-700";
 
-export function GazeteArena({ meId, teams }: { meId: string; teams: GazeteTeam[] }) {
+export function GazeteArena({ meId, teams, pressSlot }: { meId: string; teams: GazeteTeam[]; pressSlot?: ReactNode }) {
   const [arena, setArena] = useState<ArenaData | null>(null);
   const [rival, setRival] = useState<string | null>(null);
   const [askTeam, setAskTeam] = useState<string | null>(null);
@@ -187,7 +187,7 @@ export function GazeteArena({ meId, teams }: { meId: string; teams: GazeteTeam[]
 
       {/* ───── BASIN TOPLANTISI ───── */}
       <div id="arena-basin" className="scroll-mt-28" />
-      <SectionTitle>Basın Toplantısı Köşesi</SectionTitle>
+      <SectionTitle>Basın Toplantısı</SectionTitle>
       <div className="mb-3 flex items-center gap-3.5 rounded-sm bg-gradient-to-br from-[#0d1b3a] to-[#1b2f66] p-4 text-[#f6e7b4]">
         <span className="text-4xl">🎙️</span>
         <div>
@@ -197,6 +197,7 @@ export function GazeteArena({ meId, teams }: { meId: string; teams: GazeteTeam[]
           </p>
         </div>
       </div>
+      {pressSlot}
 
       <div className={cardCls}>
         <div className={kickerCls}>Soru sor</div>
