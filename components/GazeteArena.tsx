@@ -54,7 +54,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 const cardCls = "mb-3 flex flex-col gap-2.5 rounded-sm border border-charcoal/20 bg-white/60 p-3";
 const kickerCls = "text-[10.5px] font-bold uppercase tracking-wider text-red-700";
 
-export function GazeteArena({ meId, teams, pressSlot }: { meId: string; teams: GazeteTeam[]; pressSlot?: ReactNode }) {
+export function GazeteArena({ meId, teams, pressSlot, challengeSlot }: { meId: string; teams: GazeteTeam[]; pressSlot?: ReactNode; challengeSlot?: ReactNode }) {
   const [arena, setArena] = useState<ArenaData | null>(null);
   const [rival, setRival] = useState<string | null>(null);
   const [askTeam, setAskTeam] = useState<string | null>(null);
@@ -117,6 +117,7 @@ export function GazeteArena({ meId, teams, pressSlot }: { meId: string; teams: G
           </p>
         </div>
       </div>
+      {challengeSlot}
 
       <div className={cardCls}>
         <div className={kickerCls}>Gelecek hafta · {week.weekNumber}. hafta</div>
