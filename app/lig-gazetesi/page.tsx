@@ -378,6 +378,7 @@ function StoryCard({
               </div>
               {sl.old && <div className="text-xs italic text-charcoal/50 line-through">“{sl.old}”</div>}
               <div className="font-serif text-[15px] italic">“{sl.now}”</div>
+              <ReactionBar storyId={`slogan-${sl.team.userId}`} state={reactions} canReact={!!meId} onReact={onReact} nameOf={nameOf} />
             </div>
           ))}
         </div>
@@ -579,7 +580,7 @@ function StoryCard({
         )}
       </div>
       {/* Basın toplantısında tepki, her soru-cevabın altında verilir */}
-      {!story.qa && <ReactionBar storyId={story.id} state={reactions} canReact={!!meId} onReact={onReact} nameOf={nameOf} />}
+      {!story.qa && !story.slogans && <ReactionBar storyId={story.id} state={reactions} canReact={!!meId} onReact={onReact} nameOf={nameOf} />}
     </div>
   );
 }
