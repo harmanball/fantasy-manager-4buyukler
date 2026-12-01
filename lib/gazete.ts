@@ -391,6 +391,13 @@ export interface Story {
   callout?: { label: string; title: string; text?: string; value: string };
   twoCol?: { title: string; tone: "up" | "down"; rows: { team: GazeteTeam; value: string }[] }[];
   ptable?: { head: string[]; rows: { cells: { text: string; pts?: number }[]; total?: boolean }[] };
+  // Tahmin Köşesi (yeni tasarım)
+  predheat?: {
+    matches: { name: string; short: string; result: string }[];
+    rows: { team: GazeteTeam; cells: { text: string; pts?: number }[]; total: number }[];
+  };
+  feed?: { tag: string; parts: Part[] }[]; // parts içinde hot=true → kalın yazılacak isim
+  seasonBoard?: { team: GazeteTeam; points: number; pct: number }[];
   slogans?: { team: GazeteTeam; old: string | null; now: string }[];
   qa?: { id: number; asker: GazeteTeam; target: GazeteTeam; question: string; answer: string }[];
   pitch?: { tag: string; name: string; value: string; cap?: boolean }[][];
@@ -2172,7 +2179,150 @@ function buildPredResults(data: GazeteData, W: WeekInfo[]): Story | null {
     kicker: "Skor tahmini sonuçları",
     headline,
     deck: `Haftanın tahmin lideri ${tops.map((u) => T(u)!.name).join(" ve ")} (${bestPts} puan). ${PRED_RULE}`,
-    ptable: { head, rows },
+    predheat: {
+      matches: rowsRaw.map((r) => {
+        const [h, a] = r.match.split(" – ");
+        return { name: r.match, short: `${h.slice(0, 3)}–${a.slice(0, 3)}`.toLocaleUpperCase("tr"), result: r.result };
+      }),
+      rows: order.map((u) => ({
+        team: T(u)!,
+        cells: rowsRaw.map((r) => r.cells.get(u) ?? { text: "–" }),
+        total: totals.get(u) ?? 0,
+      })),
+    },
+    full: true,
+  };
+}
+
+// Tahmin Köşesi — "En başarılılar" haber akışı: haftanın kahini, kısa haberler, sezon tablosu.
+function buildPredFeed(data: GazeteData, W: WeekInfo[], weekId: number): Story | null {
+  const T = (id: string) => data.teams.get(id);
+  const week = predWeek(data, weekId).filter((x) => T(x.userId));
+  if (week.length === 0) return null;
+  const best = week[0];
+  const bt = T(best.userId)!;
+  const tied = week.filter((x) => x.points === best.points && x.userId !== best.userId);
+  const joinNames = (ids: string[]): Part[] => {
+    const out: Part[] = [];
+    ids.forEach((id, i) => {
+      if (i > 0) out.push({ text: i === ids.length - 1 ? " ve " : ", " });
+      out.push({ text: T(id)!.name, hot: true });
+    });
+    return out;
+  };
+  const fixtures = (data.fixtures.get(weekId) ?? []).filter((f) => f.ts !== null && f.os !== null);
+  const perMatch = fixtures
+    .map((f) => {
+      const club = CLUB_NAMES[f.team] ?? f.team;
+      const home = f.isHome ? club : f.opponent;
+      const away = f.isHome ? f.opponent : club;
+      const fmt = (a: number, b: number) => (f.isHome ? `${a}–${b}` : `${b}–${a}`);
+      const list: { u: string; tg: number; og: number; pts: number; exact: boolean; right: boolean }[] = [];
+      for (const [u, byWeek] of data.predictions) {
+        const pr = byWeek.get(weekId)?.get(f.team);
+        if (!pr || !T(u)) continue;
+        list.push({
+          u,
+          tg: pr.tg,
+          og: pr.og,
+          pts: predPoints(pr.tg, pr.og, f.ts!, f.os!),
+          exact: pr.tg === f.ts && pr.og === f.os,
+          right: Math.sign(pr.tg - pr.og) === Math.sign(f.ts! - f.os!),
+        });
+      }
+      return { name: `${home} – ${away}`, result: fmt(f.ts!, f.os!), fmt, list };
+    })
+    .filter((m) => m.list.length > 0);
+
+  const feed: { tag: string; parts: Part[] }[] = [];
+
+  // Tam skor
+  const exacts = week.filter((x) => x.exact > 0);
+  if (exacts.length > 0) {
+    const counts = [...new Set(exacts.map((x) => x.exact))].sort((a, b) => b - a);
+    const parts: Part[] = [];
+    counts.forEach((c, gi) => {
+      const ids = exacts.filter((x) => x.exact === c).map((x) => x.userId);
+      if (gi > 0) parts.push({ text: ", " });
+      parts.push(...joinNames(ids), { text: c === 1 ? " birer kez" : ` ${c} kez` });
+    });
+    parts.push({ text: " skoru birebir bildi." });
+    feed.push({ tag: "Tam skor", parts });
+  }
+
+  // Zor maç: en düşük puan ortalamalı (en az 3 tahminli) maç
+  const multi = perMatch.filter((m) => m.list.length >= 3);
+  if (multi.length >= 2) {
+    const avg = (m: (typeof multi)[number]) => m.list.reduce((a, x) => a + x.pts, 0) / m.list.length;
+    const hard = [...multi].sort((a, b) => avg(a) - avg(b))[0];
+    const k = hard.list.filter((x) => x.exact).length;
+    feed.push({
+      tag: "Zor maç",
+      parts: [
+        { text: `${hard.name} ${hard.result}: ${hard.list.length} kişiden ` },
+        { text: k === 0 ? "hiçbiri skoru bilemedi." : `yalnızca ${k} kişi skoru bildi.` },
+      ],
+    });
+  }
+
+  // Cesur tahmin: sonucu tek başına bilen
+  for (const m of multi) {
+    const right = m.list.filter((x) => x.right);
+    if (right.length === 1) {
+      feed.push({
+        tag: "Cesur",
+        parts: [{ text: T(right[0].u)!.name, hot: true }, { text: ` ${m.name} maçında sonucu tek başına bildi (${right[0].pts} puan).` }],
+      });
+      break;
+    }
+  }
+
+  // Ters köşe: herkes bilirken tek başına sonucu yanılan
+  for (const m of perMatch.filter((x) => x.list.length >= 4)) {
+    const wrong = m.list.filter((x) => !x.right);
+    if (wrong.length === 1) {
+      feed.push({
+        tag: "Ters köşe",
+        parts: [{ text: T(wrong[0].u)!.name, hot: true }, { text: ` ${m.name} maçında ${m.fmt(wrong[0].tg, wrong[0].og)} dedi, tek başına yanıldı.` }],
+      });
+      break;
+    }
+  }
+
+  // Gol bilen: sonucu bilemeyip bir takımın golünü yakalayanlar
+  const goalOnly = new Set<string>();
+  for (const m of perMatch) for (const x of m.list) if (!x.right && x.pts === 1) goalOnly.add(x.u);
+  if (goalOnly.size > 0) {
+    feed.push({
+      tag: "Gol bilen",
+      parts: [...joinNames([...goalOnly].slice(0, 4)), { text: " sonucu bilemedi ama bir takımın golünü yakaladı (1 puan)." }],
+    });
+  }
+
+  // Sezon tahmin tablosu
+  const total = new Map<string, { pts: number; exact: number }>();
+  for (const w of W) {
+    for (const x of predWeek(data, w.id)) {
+      const cur = total.get(x.userId) ?? { pts: 0, exact: 0 };
+      cur.pts += x.points;
+      cur.exact += x.exact;
+      total.set(x.userId, cur);
+    }
+  }
+  const board = [...total.entries()]
+    .filter(([u, v]) => T(u) && v.pts > 0)
+    .sort((a, b) => b[1].pts - a[1].pts || b[1].exact - a[1].exact);
+  const lead = board[0]?.[1].pts ?? 0;
+
+  return {
+    id: "predfeed",
+    kicker: "En başarılılar",
+    headline: [{ text: bt.name, hot: true }, { text: " haftanın kahini" }],
+    deck: `${best.points} puan · ${best.exact} tam skor${
+      tied.length > 0 ? ` · ${tied.map((x) => T(x.userId)!.name).slice(0, 3).join(", ")} ile aynı puanda (eşitlikte tam skor sayısı belirler)` : ""
+    }`,
+    feed: feed.slice(0, 5),
+    seasonBoard: board.map(([u, v]) => ({ team: T(u)!, points: v.pts, pct: lead > 0 ? Math.round((v.pts / lead) * 100) : 0 })),
     full: true,
   };
 }
@@ -2350,6 +2500,8 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
   if (ws) stories.weekstar = ws;
   const pres = buildPredResults(data, predW);
   if (pres) stories.predresults = pres;
+  const pfeed = buildPredFeed(data, predW, predLatest.id);
+  if (pfeed) stories.predfeed = pfeed;
   const slg = buildSloganStory(data, W);
   if (slg) stories.slogans = slg;
   const tow = buildTeamOfWeekStory(data, W);
@@ -2392,7 +2544,7 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
     ["Kaptan Köşesi", ["captaingain", "crowd", "differential"]],
     ["Diziliş Servisi", ["formloyal", "formattack", "formdefence", "formdist", "formpoints", "formmatrix"]],
     ["Tribün Magazin", ["motm", "gentle"]],
-    [predFallback ? `Tahmin Köşesi · ${predLatest.weekNumber}. hafta` : "Tahmin Köşesi", ["predresults", "kahin", "predreport", "bold", "exact", "halfhit", "kahinseason"]],
+    [predFallback ? `Tahmin Köşesi · ${predLatest.weekNumber}. hafta` : "Tahmin Köşesi", ["predresults", "predfeed"]],
     ["Meydan Okuma", ["challengeresults"]],
     ["Basın Toplantısı", ["press"]],
     ["Tribün Sloganları", ["slogans"]],
