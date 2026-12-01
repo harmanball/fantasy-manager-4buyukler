@@ -1534,6 +1534,7 @@ interface PredWeek {
   userId: string;
   points: number;
   exact: number;
+  scored: number; // puan getiren maç sayısı
   right: number; // sonucu (1-0-2) doğru bilinen maç sayısı
   rows: string[][]; // maç, tahmin, sonuç, puan
   exactMatches: string[]; // "Galatasaray 2–1 Kasımpaşa"
@@ -1548,6 +1549,7 @@ function predWeek(data: GazeteData, weekId: number): PredWeek[] {
     let points = 0;
     let exact = 0;
     let right = 0;
+    let scored = 0;
     let played = 0;
     const rows: string[][] = [];
     const exactMatches: string[] = [];
@@ -1557,6 +1559,7 @@ function predWeek(data: GazeteData, weekId: number): PredWeek[] {
       played += 1;
       const pts = predPoints(pr.tg, pr.og, f.ts, f.os);
       points += pts;
+      if (pts > 0) scored += 1;
       if (Math.sign(pr.tg - pr.og) === Math.sign(f.ts - f.os)) right += 1;
       const clubName = CLUB_NAMES[f.team] ?? f.team;
       const home = f.isHome ? clubName : f.opponent;
@@ -1568,9 +1571,9 @@ function predWeek(data: GazeteData, weekId: number): PredWeek[] {
         exactMatches.push(`${home} ${fmt(f.ts, f.os)} ${away}`);
       }
     }
-    if (played > 0) out.push({ userId: u, points, exact, right, rows, exactMatches });
+    if (played > 0) out.push({ userId: u, points, exact, scored, right, rows, exactMatches });
   }
-  return out.sort((a, b) => b.points - a.points || b.exact - a.exact || b.right - a.right);
+  return out.sort((a, b) => b.points - a.points || b.scored - a.scored || b.exact - a.exact || b.right - a.right);
 }
 
 function buildPredictionStories(data: GazeteData, W: WeekInfo[], seed: number): Record<string, Story> {
@@ -1582,7 +1585,7 @@ function buildPredictionStories(data: GazeteData, W: WeekInfo[], seed: number): 
   const best = week[0];
   if (best && best.points > 0 && T(best.userId)) {
     const t = T(best.userId)!;
-    const tied = week.filter((x) => x.points === best.points && x.exact === best.exact && x.right === best.right && x.userId !== best.userId);
+    const tied = week.filter((x) => x.points === best.points && x.scored === best.scored && x.exact === best.exact && x.right === best.right && x.userId !== best.userId);
     out.kahin = {
       id: "kahin",
       kicker: "Kahin",
@@ -1595,7 +1598,7 @@ function buildPredictionStories(data: GazeteData, W: WeekInfo[], seed: number): 
         ],
         seed + 20
       ),
-      deck: `Bu haftanın en çok puan toplayan tahmincisi. ${PRED_RULE} Eşitlikte tam skor, sonra doğru sonuç sayısı belirler.`,
+      deck: `Bu haftanın en çok puan toplayan tahmincisi. ${PRED_RULE} Eşitlikte daha fazla maçtan puan alan üstte yer alır.`,
       table: { head: ["Maç", "Tahmin", "Sonuç", "P"], rows: best.rows },
       after: tied.length > 0 ? `Aynı puanda: ${tied.map((x) => T(x.userId)?.name ?? "?").slice(0, 3).join(" · ")}` : undefined,
       full: true,
@@ -1617,25 +1620,26 @@ function buildPredictionStories(data: GazeteData, W: WeekInfo[], seed: number): 
   }
 
   // Sezon kahini
-  const total = new Map<string, { pts: number; exact: number }>();
+  const total = new Map<string, { pts: number; exact: number; scored: number }>();
   for (const w of W) {
     for (const x of predWeek(data, w.id)) {
-      const cur = total.get(x.userId) ?? { pts: 0, exact: 0 };
+      const cur = total.get(x.userId) ?? { pts: 0, exact: 0, scored: 0 };
       cur.pts += x.points;
       cur.exact += x.exact;
+      cur.scored += x.scored;
       total.set(x.userId, cur);
     }
   }
   const board = [...total.entries()]
     .filter(([u, v]) => T(u) && v.pts > 0)
-    .sort((a, b) => b[1].pts - a[1].pts || b[1].exact - a[1].exact);
+    .sort((a, b) => b[1].pts - a[1].pts || b[1].scored - a[1].scored || b[1].exact - a[1].exact);
   if (board.length > 0) {
     const [lu, lv] = board[0];
     out.kahinseason = {
       id: "kahinseason",
       kicker: "Sezonun kahini",
       headline: [{ text: T(lu)!.name, hot: true }, { text: ` tahmin liginde önde: ${lv.pts} puan` }],
-      deck: `Sezon boyunca toplam tahmin puanı (kademeli puanlama). Lider ${lv.exact} kez tam skoru buldu. Eşitlikte tam skor sayısı belirler.`,
+      deck: `Sezon boyunca toplam tahmin puanı (kademeli puanlama). Lider ${lv.exact} kez tam skoru buldu. Eşitlikte daha fazla maçtan puan alan üstte yer alır.`,
       fbars: board.slice(0, 5).map(([u, v], i) => ({
         label: `${i + 1}.`,
         pct: Math.round((v.pts / lv.pts) * 100),
@@ -2300,18 +2304,19 @@ function buildPredFeed(data: GazeteData, W: WeekInfo[], weekId: number): Story |
   }
 
   // Sezon tahmin tablosu
-  const total = new Map<string, { pts: number; exact: number }>();
+  const total = new Map<string, { pts: number; exact: number; scored: number }>();
   for (const w of W) {
     for (const x of predWeek(data, w.id)) {
-      const cur = total.get(x.userId) ?? { pts: 0, exact: 0 };
+      const cur = total.get(x.userId) ?? { pts: 0, exact: 0, scored: 0 };
       cur.pts += x.points;
       cur.exact += x.exact;
+      cur.scored += x.scored;
       total.set(x.userId, cur);
     }
   }
   const board = [...total.entries()]
     .filter(([u, v]) => T(u) && v.pts > 0)
-    .sort((a, b) => b[1].pts - a[1].pts || b[1].exact - a[1].exact);
+    .sort((a, b) => b[1].pts - a[1].pts || b[1].scored - a[1].scored || b[1].exact - a[1].exact);
   const lead = board[0]?.[1].pts ?? 0;
 
   return {
