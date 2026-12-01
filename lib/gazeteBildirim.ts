@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { ADMIN_EMAILS } from "./adminConfig";
 
 // Lig Gazetesi bildirimleri: meydan okuma, basın toplantısı sorusu ve cevap.
 // Ayrı bildirim tablosu yok; mevcut tablolardan hesaplanır, sadece "gördü" bilgisi tutulur.
 
-export type NotifKind = "challenge" | "question" | "answer";
-export type NotifTarget = "arena-meydan" | "arena-basin";
+export type NotifKind = "challenge" | "question" | "answer" | "approval";
+export type NotifTarget = "arena-meydan" | "arena-basin" | "admin-onay";
 
 export interface Notif {
   key: string; // "<kind>:<id>"
@@ -107,10 +108,35 @@ export async function fetchNotifications(meId: string): Promise<Notif[]> {
       target: "arena-basin",
     })),
   ];
+  // Yönetici için: onay bekleyen yeni üyeler (onaylanana ya da reddedilene kadar zilde kalır).
+  try {
+    const { data: sess } = await supabase.auth.getSession();
+    const email = sess.session?.user.email;
+    if (email && ADMIN_EMAILS.includes(email)) {
+      const { data } = await supabase.rpc("admin_pending_users");
+      for (const p of (data ?? []) as { id: string; email: string | null; username: string | null; squad_name: string | null; created_at: string }[]) {
+        out.push({
+          key: `approval:${p.id}`,
+          kind: "approval",
+          refId: 0,
+          title: `Yeni üye onay bekliyor: ${p.squad_name || p.username || "İsimsiz takım"}`,
+          sub: `${p.email ?? ""} · ${timeAgo(p.created_at)}`,
+          at: p.created_at,
+          unread: true,
+          pending: true,
+          target: "admin-onay",
+        });
+      }
+    }
+  } catch {
+    /* yetki ya da ağ hatasında sessizce atla */
+  }
   return out.sort((a, b) => +new Date(b.at) - +new Date(a.at));
 }
 
-export async function markSeen(meId: string, items: Pick<Notif, "kind" | "refId">[]): Promise<void> {
+export async function markSeen(meId: string, all: Pick<Notif, "kind" | "refId">[]): Promise<void> {
+  // Üyelik onayı bildirimleri "okundu" olmaz; onaylanınca ya da reddedilince kendiliğinden kalkar.
+  const items = all.filter((i) => i.kind !== "approval");
   if (items.length === 0) return;
   await supabase
     .from("gazete_notif_seen")
