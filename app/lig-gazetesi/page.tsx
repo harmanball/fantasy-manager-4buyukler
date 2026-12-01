@@ -426,7 +426,7 @@ function StoryCard({
         <table className="w-full text-[12.5px]">
           <tbody>
             {story.rows.map((r) => (
-              <tr key={r.label} className="border-b border-charcoal/10 last:border-0">
+              <tr key={`${r.label}-${r.team.userId}`} className="border-b border-charcoal/10 last:border-0">
                 <td className="w-2/5 py-1.5 pr-2 text-charcoal/65">{r.label}</td>
                 <td className="py-1.5">
                   <Link
