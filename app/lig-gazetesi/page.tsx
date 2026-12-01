@@ -180,6 +180,143 @@ function StoryCard({
           ))}
         </div>
       )}
+      {story.predheat && (() => {
+        const ph = story.predheat;
+        const ptsCls = (p?: number) =>
+          p === undefined
+            ? "bg-charcoal/5 text-charcoal/40"
+            : p >= 5
+            ? "bg-green-700 text-white"
+            : p === 3
+            ? "bg-green-500 text-white"
+            : p === 2
+            ? "bg-amber-400 text-amber-950"
+            : p === 1
+            ? "bg-amber-200 text-amber-900"
+            : "bg-charcoal/15 text-charcoal/55";
+        const meRow = ph.rows.find((r) => r.team.userId === meId) ?? null;
+        const rank = meRow ? 1 + ph.rows.filter((r) => r.total > meRow.total).length : 0;
+        let bestMatch = "";
+        if (meRow) {
+          let bp = 0;
+          meRow.cells.forEach((c, i) => {
+            if ((c.pts ?? 0) > bp) {
+              bp = c.pts ?? 0;
+              bestMatch = `${ph.matches[i].name} (${bp} puan)`;
+            }
+          });
+        }
+        return (
+          <div className="flex flex-col gap-2">
+            {meRow && (
+              <div className="flex items-center gap-3 rounded-lg bg-charcoal px-3 py-2.5 text-white">
+                <div className="font-serif text-4xl font-bold leading-none text-amber-400">{meRow.total}</div>
+                <div className="text-[12px] leading-snug">
+                  <b>Senin haftan</b>
+                  <br />
+                  {ph.rows.length} kişi içinde <b>{rank}.</b> sırada · en yüksek {ph.rows[0]?.total}
+                  {bestMatch && (
+                    <>
+                      <br />
+                      En iyi maçın: {bestMatch}
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            <div className="-mx-1 overflow-x-auto">
+              <table className="w-full min-w-[300px] border-separate border-spacing-y-1 text-center text-[11px]">
+                <thead>
+                  <tr className="text-charcoal/60">
+                    <th className="px-1 py-0.5 text-left font-semibold">Takım</th>
+                    {ph.matches.map((m) => (
+                      <th key={m.name} className="px-0.5 py-0.5 font-semibold">
+                        {m.short}
+                        <div className="font-serif text-[13px] font-bold text-charcoal">{m.result}</div>
+                      </th>
+                    ))}
+                    <th className="px-1 py-0.5 font-semibold">Top.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ph.rows.map((r) => {
+                    const isMe = r.team.userId === meId;
+                    return (
+                      <tr key={r.team.userId} className={isMe ? "bg-amber-100" : ""}>
+                        <td className={`max-w-[110px] truncate px-1 py-1 text-left text-[12px] ${isMe ? "font-bold" : ""}`}>{r.team.name}</td>
+                        {r.cells.map((c, i) => (
+                          <td key={i} className="px-0.5">
+                            <div className={`rounded-md py-1 ${ptsCls(c.pts)}`}>
+                              <b className="font-serif text-[13px]">{c.text}</b>
+                              {c.pts !== undefined && <div className="text-[9px] opacity-90">+{c.pts}</div>}
+                            </div>
+                          </td>
+                        ))}
+                        <td className="px-1 font-serif text-[15px] font-bold">{r.total}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-charcoal/65">
+              {([[5, "Tam skor"], [3, "Sonuç + gol"], [2, "Sonuç"], [1, "Gol"], [0, "Yok"]] as [number, string][]).map(([p, l]) => (
+                <span key={p} className="flex items-center gap-1">
+                  <span className={`inline-block min-w-[18px] rounded px-1 text-center font-bold ${ptsCls(p)}`}>{p}</span>
+                  {l}
+                </span>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+      {story.feed && (
+        <div className="flex flex-col text-[12.5px] leading-snug">
+          {story.feed.map((f, i) => (
+            <div key={i} className="flex gap-2.5 border-t border-charcoal/15 py-2 last:border-b">
+              <span className="h-fit w-[60px] flex-none rounded-sm bg-charcoal px-1.5 py-1 text-center text-[9px] font-bold uppercase leading-tight tracking-wider text-white">
+                {f.tag}
+              </span>
+              <span>
+                {f.parts.map((p, j) => (p.hot ? <b key={j}>{p.text}</b> : <span key={j}>{p.text}</span>))}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {story.seasonBoard && story.seasonBoard.length > 0 && (() => {
+        const board = story.seasonBoard;
+        const meIdx = board.findIndex((b) => b.team.userId === meId);
+        const shown = board.slice(0, 4).map((b, i) => ({ ...b, rank: i + 1 }));
+        if (meIdx >= 4) shown.push({ ...board[meIdx], rank: meIdx + 1 });
+        return (
+          <div>
+            <div className="mb-1 text-[12px] font-bold">Sezon tahmin tablosu</div>
+            <table className="w-full text-[12px]">
+              <tbody>
+                {shown.map((b) => {
+                  const isMe = b.team.userId === meId;
+                  return (
+                    <tr key={b.team.userId} className={isMe ? "bg-amber-100" : ""}>
+                      <td className="w-5 py-0.5 pl-1 font-semibold">{b.rank}</td>
+                      <td className={`truncate py-0.5 ${isMe ? "font-bold" : ""}`}>
+                        {b.team.name}
+                        {isMe ? " (sen)" : ""}
+                      </td>
+                      <td className="w-[38%] py-0.5">
+                        <div className="h-1.5 overflow-hidden rounded bg-charcoal/10">
+                          <i className={`block h-full ${b.rank === 1 ? "bg-red-700" : "bg-charcoal/50"}`} style={{ width: `${b.pct}%` }} />
+                        </div>
+                      </td>
+                      <td className="w-8 py-0.5 pr-1 text-right font-serif font-bold">{b.points}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        );
+      })()}
       {story.ptable && (
         <div className="-mx-1 overflow-x-auto">
           <table className="w-full min-w-[420px] text-[12px]">
