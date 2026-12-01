@@ -85,7 +85,10 @@ export default function AdminPage() {
 
   const selectedGwRow = gameweeks.find((gw) => gw.id === selectedGw) ?? null;
 
+  const [skipScores, setSkipScores] = useState(false);
+
   function handlePreview() {
+    setSkipScores(false);
     setParsed(parseStatsBlock(statsText));
     setParsedScores(parseScoreLines(statsText));
     setResultMsg(null);
@@ -418,9 +421,31 @@ export default function AdminPage() {
             </div>
           )}
 
+          {parsed && parsed.length > 0 && parsedScores.length === 0 && (
+            <div className="mb-2 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+              <b>Skor satırı yok.</b> Bloğun en üstünde &quot;# SKOR|TAKIM|atılan|yenen&quot;
+              satırı bulunmuyor; bu haftanın fikstür skoru boş kalır ve Lig Gazetesi
+              Tahmin Köşesi çıkmaz.
+              <label className="mt-2 flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={skipScores}
+                  onChange={(e) => setSkipScores(e.target.checked)}
+                />
+                Bilerek skorsuz kaydet
+              </label>
+            </div>
+          )}
+
           <button
             onClick={handleSave}
-            disabled={!parsed || parsed.length === 0 || saving || !selectedGw}
+            disabled={
+              !parsed ||
+              parsed.length === 0 ||
+              saving ||
+              !selectedGw ||
+              (parsedScores.length === 0 && !skipScores)
+            }
             className="h-10 w-full rounded-lg bg-pitch text-sm font-medium text-ivory disabled:cursor-not-allowed disabled:opacity-30"
           >
             {saving ? "Kaydediliyor…" : "Kaydet ve Puanla"}
