@@ -2478,6 +2478,42 @@ function buildChallengeResults(data: GazeteData, W: WeekInfo[]): Story | null {
   };
 }
 
+// Transfer haberi: önceki haftanın kilitlenmiş kadrosu ile bu haftanın (transfer penceresi kapanmış) kadrosu
+// arasındaki fark — kaç farklı futbolcu değişti. Tüm kadrolar kayıt altındaki SON halleriyle karşılaştırılır.
+function buildTransferWeek(
+  data: GazeteData,
+  cur: Map<string, PickSet>,
+  prevOf: (u: string) => PickSet | undefined,
+  weekNo: number
+): Story | null {
+  const T = (id: string) => data.teams.get(id);
+  const list: { team: GazeteTeam; n: number }[] = [];
+  for (const [u, sq] of cur) {
+    const team = T(u);
+    const prev = prevOf(u);
+    if (!team || !prev || sq.playerIds.length === 0 || prev.playerIds.length === 0) continue;
+    const prevSet = new Set(prev.playerIds);
+    list.push({ team, n: sq.playerIds.filter((p) => !prevSet.has(p)).length });
+  }
+  if (list.length < 2) return null;
+  list.sort((a, b) => b.n - a.n || a.team.name.localeCompare(b.team.name, "tr"));
+  const top = list[0];
+  const same = list.filter((x) => x.n === 0).length;
+  const total = list.reduce((a, x) => a + x.n, 0);
+  const headline: Part[] =
+    top.n > 0
+      ? [{ text: top.team.name, hot: true }, { text: " kadrosunu yeniledi: " }, { text: `${top.n} yeni futbolcu`, hot: true }]
+      : [{ text: "Bu hafta kimse kadrosuna dokunmadı", hot: true }];
+  return {
+    id: "transferweek",
+    kicker: `${weekNo}. hafta transferleri`,
+    headline,
+    deck: `Önceki haftanın kilitlenen kadrosuna göre ${weekNo}. haftada toplam ${total} futbolcu değişti. ${same} takım kadrosunu hiç değiştirmedi.`,
+    rows: list.map((x, i) => ({ team: x.team, label: `${i + 1}.`, value: x.n === 0 ? "değişiklik yok" : `${x.n} futbolcu` })),
+    full: true,
+  };
+}
+
 // Basın toplantısı: o haftanın cevaplanan soruları.
 function buildPressStory(data: GazeteData, W: WeekInfo[]): Story | null {
   const latest = W[W.length - 1];
@@ -2563,6 +2599,15 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
   const seasonPtsAll = new Map<string, number>();
   for (const w of W) for (const [p, st] of data.stats.get(w.id) ?? []) seasonPtsAll.set(p, (seasonPtsAll.get(p) ?? 0) + st.points);
   Object.assign(stories, buildPickStories(data, squads, seasonPtsAll, latest.id));
+  {
+    const prevWeek = W[W.length - 2];
+    const tw = useLocked
+      ? buildTransferWeek(data, squads, (u) => data.picks.get(u)?.get(latest.id), data.lockedWeek!.weekNumber)
+      : prevWeek
+      ? buildTransferWeek(data, squads, (u) => data.picks.get(u)?.get(prevWeek.id), latest.weekNumber)
+      : null;
+    if (tw) stories.transferweek = tw;
+  }
 
   // Manşet: genel puana göre lider. (Lider hesaplanamazsa haftanın birincisi.)
   let hero: Story | null = buildLeaderHero(data, W);
@@ -2582,7 +2627,7 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
   const layout: [string, string[]][] = [
     ["Haftanın Haberi", ["weeknews"]],
     ["Puan Durumu", ["bestweek", "comeback", "worst", "champion", "riser", "race", "rankmove"]],
-    ["Kadro Köşesi", ["weekstar", "teamofweek", "crowd", "motm", "gentle", "picksolo", "picktwins"]],
+    ["Kadro Köşesi", ["weekstar", "teamofweek", "transferweek", "crowd", "motm", "gentle", "picksolo", "picktwins"]],
     ["Diziliş Servisi", ["formloyal", "formweek", "formmatrix"]],
     [predFallback ? `Tahmin Köşesi · ${predLatest.weekNumber}. hafta` : "Tahmin Köşesi", ["predresults", "predfeed"]],
     ["Meydan Okuma", ["challengeresults"]],
