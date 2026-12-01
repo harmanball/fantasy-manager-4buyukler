@@ -422,6 +422,30 @@ function StoryCard({
           ))}
         </div>
       )}
+      {story.formgroups && (
+        <div>
+          {story.formgroups.map((g) => (
+            <div key={g.formation} className="flex items-start gap-3 border-t border-charcoal/15 py-2 first:border-0">
+              <div className="w-[72px] flex-none">
+                <div className="font-serif text-xl font-bold leading-none">{g.formation}</div>
+                <div className="mt-1 text-[11px] text-charcoal/60">{g.teams.length} takım</div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {g.teams.map((tm) => (
+                  <Link
+                    key={tm.userId}
+                    href={tm.userId === meId ? "/kadro" : `/takim/${tm.userId}`}
+                    className="flex items-center gap-1.5 rounded-full border border-charcoal/25 bg-white py-0.5 pl-0.5 pr-2 text-xs"
+                  >
+                    <TeamEmblem emblem={tm.emblem} color1={tm.color1} color2={tm.color2} size={18} />
+                    <span className="max-w-[120px] truncate">{tm.name}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {story.rows && (
         <table className="w-full text-[12.5px]">
           <tbody>
