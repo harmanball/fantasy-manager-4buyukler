@@ -2516,7 +2516,6 @@ function buildTransferWeek(
 // Oyuncu ve kulüp rekorları (sezon boyunca, o sayıya kadarki biten haftalar)
 function buildPlayerRecords(data: GazeteData, W: WeekInfo[], facts: Facts): Story | null {
   const T = (id: string) => data.teams.get(id);
-  const POS: [string, string][] = [["GK", "Kaleci"], ["DEF", "Defans"], ["MID", "Orta saha"], ["FWD", "Forvet"]];
   const pname = (id: string) => data.players.get(id)?.name ?? "?";
   const club = (id: string) => CLUB_NAMES[data.players.get(id)?.club ?? ""] ?? "";
   const who = (id: string) => `${pname(id)}${club(id) ? ` (${club(id)})` : ""}`;
@@ -2548,13 +2547,9 @@ function buildPlayerRecords(data: GazeteData, W: WeekInfo[], facts: Facts): Stor
   };
 
   const rows: string[][] = [];
-  // 1. Sezonun en çok puan getiren oyuncusu (genel + mevkiye göre)
+  // 1. Sezonun en çok puan getiren oyuncusu
   const overall = topOf(seasonPts);
   if (overall && overall[1] > 0) rows.push(["En çok puan getiren oyuncu", who(overall[0]), `${overall[1]} puan`]);
-  for (const [pos, label] of POS) {
-    const b = topOf(seasonPts, (id) => data.players.get(id)?.position === pos);
-    if (b && b[1] > 0) rows.push([`En çok puan getiren ${label.toLowerCase()}`, who(b[0]), `${b[1]} puan`]);
-  }
   // 2. Tek haftanın en yüksek oyuncu puanı
   if (bestSingle) rows.push(["Tek haftanın en yüksek oyuncu puanı", who(bestSingle.id), `${bestSingle.pts} puan · ${weekLabel(bestSingle.week)}`]);
   // 3. En çok Maçın Yıldızı
