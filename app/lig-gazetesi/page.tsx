@@ -6,6 +6,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { TeamEmblem } from "@/components/TeamEmblem";
 import { PressConference } from "@/components/PressConference";
 import { GazeteArena } from "@/components/GazeteArena";
+import { LeaderPeak } from "@/components/LeaderPeak";
 import { GazeteInbox } from "@/components/GazeteInbox";
 import { GAZETE_SCROLL } from "@/lib/gazeteBildirim";
 import { Pirata_One } from "next/font/google";
@@ -752,6 +753,11 @@ export default function LigGazetesiPage() {
               <h2 className="mt-1 font-serif text-2xl font-black leading-tight sm:text-3xl">
                 <Headline parts={issue.hero.headline} />
               </h2>
+              {issue.hero.peak && (
+                <div className="mt-3">
+                  <LeaderPeak leader={issue.hero.peak.leader} second={issue.hero.peak.second} gap={issue.hero.peak.gap} />
+                </div>
+              )}
               <div className="mt-3 flex items-center gap-3">
                 {issue.hero.team && (
                   <TeamEmblem
