@@ -1412,7 +1412,6 @@ function buildStories(data: GazeteData, W: WeekInfo[], facts: Facts, seed: numbe
     }
     addRow(facts.collector[0]?.userId, "En çok futbolcu kullanan", facts.collector[0] ? `${facts.collector[0].value} futbolcu` : "");
     addRow(facts.champions[0]?.userId, "En çok hafta birinciliği", `${facts.champions[0]?.value ?? ""} hafta`);
-    addRow(facts.comeback?.userId, "En büyük yükseliş", facts.comeback ? `+${facts.comeback.gain} puan` : "");
     if (rows.length > 0)
       add({ id: "records", kicker: "Rekorlar tablosu", headline: [{ text: "Sezonun rekorları bir arada" }], rows, full: true });
   }
@@ -2514,6 +2513,108 @@ function buildTransferWeek(
   };
 }
 
+// Oyuncu ve kulüp rekorları (sezon boyunca, o sayıya kadarki biten haftalar)
+function buildPlayerRecords(data: GazeteData, W: WeekInfo[], facts: Facts): Story | null {
+  const T = (id: string) => data.teams.get(id);
+  const POS: [string, string][] = [["GK", "Kaleci"], ["DEF", "Defans"], ["MID", "Orta saha"], ["FWD", "Forvet"]];
+  const pname = (id: string) => data.players.get(id)?.name ?? "?";
+  const club = (id: string) => CLUB_NAMES[data.players.get(id)?.club ?? ""] ?? "";
+  const who = (id: string) => `${pname(id)}${club(id) ? ` (${club(id)})` : ""}`;
+
+  const seasonPts = new Map<string, number>();
+  const motm = new Map<string, number>();
+  const cardsBy = new Map<string, { y: number; r: number }>();
+  let bestSingle: { id: string; pts: number; week: WeekInfo } | null = null;
+  for (const w of W) {
+    for (const [pid, st] of data.stats.get(w.id) ?? []) {
+      seasonPts.set(pid, (seasonPts.get(pid) ?? 0) + st.points);
+      if (st.motm) motm.set(pid, (motm.get(pid) ?? 0) + 1);
+      if (st.yellow + st.red > 0) {
+        const c = cardsBy.get(pid) ?? { y: 0, r: 0 };
+        c.y += st.yellow;
+        c.r += st.red;
+        cardsBy.set(pid, c);
+      }
+      if (st.minutes > 0 && (!bestSingle || st.points > bestSingle.pts)) bestSingle = { id: pid, pts: st.points, week: w };
+    }
+  }
+  const topOf = (m: Map<string, number>, filter?: (id: string) => boolean) => {
+    let best: [string, number] | null = null;
+    for (const [id, v] of m) {
+      if (filter && !filter(id)) continue;
+      if (!best || v > best[1] || (v === best[1] && pname(id).localeCompare(pname(best[0]), "tr") < 0)) best = [id, v];
+    }
+    return best;
+  };
+
+  const rows: string[][] = [];
+  // 1. Sezonun en çok puan getiren oyuncusu (genel + mevkiye göre)
+  const overall = topOf(seasonPts);
+  if (overall && overall[1] > 0) rows.push(["En çok puan getiren oyuncu", who(overall[0]), `${overall[1]} puan`]);
+  for (const [pos, label] of POS) {
+    const b = topOf(seasonPts, (id) => data.players.get(id)?.position === pos);
+    if (b && b[1] > 0) rows.push([`En çok puan getiren ${label.toLowerCase()}`, who(b[0]), `${b[1]} puan`]);
+  }
+  // 2. Tek haftanın en yüksek oyuncu puanı
+  if (bestSingle) rows.push(["Tek haftanın en yüksek oyuncu puanı", who(bestSingle.id), `${bestSingle.pts} puan · ${weekLabel(bestSingle.week)}`]);
+  // 3. En çok Maçın Yıldızı
+  const mt = topOf(motm);
+  if (mt && mt[1] > 0) rows.push(["En çok Maçın Yıldızı seçilen oyuncu", who(mt[0]), `${mt[1]} kez`]);
+  // 5. En çok seçilen oyuncu (kadro-hafta sayısı) + 8. en çok seçilen kulüp
+  const picked = new Map<string, number>();
+  const clubPicks = new Map<string, number>();
+  let totalPicks = 0;
+  for (const [, byWeek] of data.picks)
+    for (const w of W) {
+      for (const pid of byWeek.get(w.id)?.playerIds ?? []) {
+        picked.set(pid, (picked.get(pid) ?? 0) + 1);
+        const c = data.players.get(pid)?.club;
+        if (c && CLUB_NAMES[c]) {
+          clubPicks.set(c, (clubPicks.get(c) ?? 0) + 1);
+          totalPicks += 1;
+        }
+      }
+    }
+  const pk = topOf(picked);
+  if (pk) rows.push(["En çok seçilen oyuncu", who(pk[0]), `${pk[1]} kez kadroda`]);
+  // 6. En çok kart gören oyuncu
+  const cardTotals = new Map([...cardsBy].map(([id, c]) => [id, c.y + c.r] as [string, number]));
+  const ck = topOf(cardTotals);
+  if (ck && ck[1] > 0) {
+    const c = cardsBy.get(ck[0])!;
+    rows.push(["En çok kart gören oyuncu", who(ck[0]), `${c.y} sarı${c.r > 0 ? `, ${c.r} kırmızı` : ""}`]);
+  }
+  // 7. En çok puan getiren kulüp
+  const clubPts = new Map<string, number>();
+  for (const [pid, v] of seasonPts) {
+    const c = data.players.get(pid)?.club;
+    if (c && CLUB_NAMES[c]) clubPts.set(c, (clubPts.get(c) ?? 0) + v);
+  }
+  const cp = [...clubPts.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (cp) rows.push(["En çok puan getiren kulüp", CLUB_NAMES[cp[0]], `${cp[1]} puan`]);
+  // 8. En çok seçilen kulüp
+  const cs = [...clubPicks.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (cs && totalPicks > 0) rows.push(["En çok seçilen kulüp", CLUB_NAMES[cs[0]], `%${Math.round((cs[1] / totalPicks) * 100)} kadro payı`]);
+  // 9. En çok kulüp hayranı takım
+  const fan = facts.clubFans[0];
+  if (fan && T(fan.userId)) rows.push(["En çok kulüp hayranı takım", T(fan.userId)!.name, `%${fan.pct} ${CLUB_NAMES[fan.club] ?? fan.club}`]);
+  // 10. Kulüp başına en iyi oyuncu
+  for (const [code, name] of Object.entries(CLUB_NAMES)) {
+    const b = topOf(seasonPts, (id) => data.players.get(id)?.club === code);
+    if (b && b[1] > 0) rows.push([`En iyi oyuncu · ${name}`, pname(b[0]), `${b[1]} puan`]);
+  }
+
+  if (rows.length === 0) return null;
+  return {
+    id: "playerrecords",
+    kicker: "Oyuncu ve kulüp rekorları",
+    headline: [{ text: "Sahadaki rekorlar: oyuncular ve kulüpler" }],
+    deck: "Sezon boyunca biten haftaların toplamı. Puanlar oyuncunun kendi puanıdır, kaptan çarpanı sayılmaz.",
+    table: { head: ["Rekor", "Kim", "Değer"], rows },
+    full: true,
+  };
+}
+
 // Basın toplantısı: o haftanın cevaplanan soruları.
 function buildPressStory(data: GazeteData, W: WeekInfo[]): Story | null {
   const latest = W[W.length - 1];
@@ -2586,6 +2687,8 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
   if (tow) stories.teamofweek = tow;
   const cres = buildChallengeResults(data, W);
   if (cres) stories.challengeresults = cres;
+  const prec = buildPlayerRecords(data, W, facts);
+  if (prec) stories.playerrecords = prec;
   const press = buildPressStory(data, W);
   if (press) stories.press = press;
 
@@ -2632,7 +2735,7 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
     [predFallback ? `Tahmin Köşesi · ${predLatest.weekNumber}. hafta` : "Tahmin Köşesi", ["predresults", "predfeed"]],
     ["Meydan Okuma", ["challengeresults"]],
     ["Tribün Sloganları", ["slogans"]],
-    ["Sezon Rekorları", ["records"]],
+    ["Sezon Rekorları", ["records", "playerrecords"]],
     ["Basın Toplantısı", ["press"]],
   ];
 
