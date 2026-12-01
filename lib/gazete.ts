@@ -2281,12 +2281,12 @@ function buildPredFeed(data: GazeteData, W: WeekInfo[], weekId: number): Story |
     }
   }
 
-  // Ters köşe: herkes bilirken tek başına sonucu yanılan
+  // Sürpriz: herkes bilirken tek başına sonucu yanılan
   for (const m of perMatch.filter((x) => x.list.length >= 4)) {
     const wrong = m.list.filter((x) => !x.right);
     if (wrong.length === 1) {
       feed.push({
-        tag: "Ters köşe",
+        tag: "Sürpriz",
         parts: [{ text: T(wrong[0].u)!.name, hot: true }, { text: ` ${m.name} maçında ${m.fmt(wrong[0].tg, wrong[0].og)} dedi, tek başına yanıldı.` }],
       });
       break;
