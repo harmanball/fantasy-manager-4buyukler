@@ -381,6 +381,7 @@ export interface Story {
   after?: string;
   bars?: { label: string; pct: number }[];
   rows?: { team: GazeteTeam; label: string; value: string }[];
+  duels?: { challenger: GazeteTeam; rival: GazeteTeam; cs: number; rs: number }[]; // meydan okuma afişleri
   formgroups?: { formation: string; teams: GazeteTeam[] }[]; // diziliş → takımlar
   race?: { team: GazeteTeam; points: number; pct: number }[];
   quote?: Part[];
@@ -2416,12 +2417,6 @@ function buildChallengeResults(data: GazeteData, W: WeekInfo[]): Story | null {
   const duels = duelsOf(latest.id);
   if (duels.length === 0) return null;
 
-  const rows = duels.map((d) => [
-    T(d.c)!.name,
-    T(d.r)!.name,
-    `${d.cs} – ${d.rs}`,
-    d.cs === d.rs ? "Berabere" : T(d.cs > d.rs ? d.c : d.r)!.name,
-  ]);
   const big = [...duels].sort((a, b) => Math.abs(b.cs - b.rs) - Math.abs(a.cs - a.rs))[0];
   const margin = Math.abs(big.cs - big.rs);
   const cn = T(big.c)!.name;
@@ -2453,7 +2448,9 @@ function buildChallengeResults(data: GazeteData, W: WeekInfo[]): Story | null {
     kicker: "Geçen haftanın meydan okuma sonuçları",
     headline,
     deck,
-    table: { head: ["Meydan okuyan", "Rakip", "Puanlar", "Kazanan"], rows },
+    duels: [...duels]
+      .sort((a, b) => Math.abs(b.cs - b.rs) - Math.abs(a.cs - a.rs))
+      .map((d) => ({ challenger: T(d.c)!, rival: T(d.r)!, cs: d.cs, rs: d.rs })),
     full: true,
   };
 }
