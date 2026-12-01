@@ -491,6 +491,7 @@ interface FormationFacts {
   defence: Entry[]; // ortalama defans
   matrixCols: string[];
   matrix: { userId: string; cells: number[]; hiIdx: number }[];
+  latest: { userId: string; formation: string }[]; // son haftanın dizilişleri
 }
 
 function weekLabel(w: WeekInfo): string {
@@ -731,7 +732,7 @@ function computeFacts(data: GazeteData, W: WeekInfo[]): Facts {
     let motm = 0;
     let yellow = 0;
     let red = 0;
-    for (const w of W) {
+    for (const w of [latest]) {
       const squad = data.picks.get(u)?.get(w.id);
       if (!squad) continue;
       for (const p of squad.playerIds) {
@@ -937,6 +938,9 @@ function computeFacts(data: GazeteData, W: WeekInfo[]): Facts {
     defence: sortDesc(fDefence),
     matrixCols,
     matrix,
+    latest: [...formByUser.entries()]
+      .map(([u, list]) => ({ userId: u, formation: list.find((x) => x.w === latest.id)?.f ?? "" }))
+      .filter((x) => x.formation),
   };
 
   return {
@@ -1002,6 +1006,7 @@ function buildStories(data: GazeteData, W: WeekInfo[], facts: Facts, seed: numbe
     if (s) out[s.id] = s;
   };
   const n = (v: number) => String(Math.round(v));
+  const latest = W[W.length - 1];
 
   // Koleksiyoncu
   const c1 = facts.collector[0];
@@ -1212,12 +1217,12 @@ function buildStories(data: GazeteData, W: WeekInfo[], facts: Facts, seed: numbe
       team: t,
       headline: pick<Part[]>(
         [
-          [{ text: t.name, hot: true }, { text: ": oyuncuları " }, { text: `${m1.value} kez`, hot: true }, { text: " Maçın Yıldızı seçildi" }],
-          [{ text: "Gecenin yıldızı hep onda: " }, { text: t.name, hot: true }, { text: ` ${m1.value} Maçın Yıldızı` }],
+          [{ text: t.name, hot: true }, { text: ": oyuncuları " }, { text: `${m1.value} kez`, hot: true }, { text: " bu hafta Maçın Yıldızı seçildi" }],
+          [{ text: "Haftanın yıldızları onda: " }, { text: t.name, hot: true }, { text: ` ${m1.value} Maçın Yıldızı` }],
         ],
         seed + 9
       ),
-      deck: "Kadrosundaki oyuncular en çok Maçın Yıldızı seçilen takım.",
+      deck: `${latest.weekNumber}. haftada kadrosundaki oyuncular en çok Maçın Yıldızı seçilen takım.`,
       after: after(sortDesc(facts.motmHunters), data, (e) => String(e.value)),
     });
   }
@@ -1225,19 +1230,27 @@ function buildStories(data: GazeteData, W: WeekInfo[], facts: Facts, seed: numbe
   // Centilmen / haşin
   if (facts.cards.length > 1) {
     const byCards = [...facts.cards].sort((a, b) => a.value - b.value);
-    const gentle = byCards[0];
+    const min = byCards[0].value;
+    const cleanest = byCards.filter((x) => x.value === min && T(x.userId));
     const rough = byCards[byCards.length - 1];
-    if (T(gentle.userId)) {
+    if (cleanest.length > 0) {
+      const gentle = cleanest[0];
       const t = T(gentle.userId)!;
-      const total = gentle.yellow + gentle.red;
+      const others = cleanest.length - 1;
+      const kartText = min === 0 ? "hiç kart görmedi" : `sadece ${min} kart gördü`;
       add({
         id: "gentle",
         kicker: "Centilmen",
         team: t,
-        headline: [{ text: "Fair play: " }, { text: t.name, hot: true }, { text: " sezonda sadece " }, { text: `${total} kart`, hot: true }, { text: " gördü" }],
-        deck: "Kadrosundaki oyuncular sezonda en az kart gören takım.",
+        headline: [
+          { text: "Fair play: " },
+          { text: t.name, hot: true },
+          { text: others > 0 ? ` ve ${others} takım daha bu hafta ` : " bu hafta " },
+          { text: kartText, hot: true },
+        ],
+        deck: `${latest.weekNumber}. haftada kadrosundaki oyuncular en az kart gören takım.`,
         after:
-          T(rough.userId) && rough.userId !== gentle.userId
+          rough.value > min && T(rough.userId)
             ? `En haşin: ${T(rough.userId)!.name} · ${rough.yellow} sarı, ${rough.red} kırmızı`
             : undefined,
       });
@@ -1460,22 +1473,22 @@ function buildStories(data: GazeteData, W: WeekInfo[], facts: Facts, seed: numbe
     });
   }
 
-  if (F.dist[0] && F.total > 0) {
-    const top = F.dist[0];
-    const shown = F.dist.slice(0, 4);
-    const rest = F.dist.slice(4).reduce((a, d) => a + d.count, 0);
-    const rows = shown.map((d) => ({
-      label: d.formation,
-      pct: Math.round((d.count / top.count) * 100),
-      right: `${d.count} kez · %${Math.round((d.count / F.total) * 100)}`,
-    }));
-    if (rest > 0) rows.push({ label: "diğer", pct: Math.round((rest / top.count) * 100), right: `${rest} kez · %${Math.round((rest / F.total) * 100)}` });
+  if (F.latest.length > 0) {
+    const cnt = new Map<string, number>();
+    for (const x of F.latest) cnt.set(x.formation, (cnt.get(x.formation) ?? 0) + 1);
+    const ordered = [...cnt.entries()].sort((a, b) => b[1] - a[1]);
+    const top = ordered[0];
+    const rows = F.latest
+      .map((x) => ({ team: T(x.userId), formation: x.formation }))
+      .filter((x): x is { team: GazeteTeam; formation: string } => !!x.team)
+      .sort((a, b) => (cnt.get(b.formation) ?? 0) - (cnt.get(a.formation) ?? 0) || a.formation.localeCompare(b.formation) || a.team.name.localeCompare(b.team.name, "tr"))
+      .map((x) => ({ team: x.team, label: x.formation, value: "" }));
     add({
-      id: "formdist",
-      kicker: "Lig geneli — hangi diziliş kaç kez?",
-      headline: [{ text: "Ligin gözdesi " }, { text: top.formation, hot: true }, { text: `: kadroların %${Math.round((top.count / F.total) * 100)}’i bu dizilişle kuruldu` }],
-      deck: `${F.total} kadro incelendi.`,
-      fbars: rows,
+      id: "formweek",
+      kicker: `${latest.weekNumber}. hafta dizilişleri`,
+      headline: [{ text: "Bu hafta en çok " }, { text: top[0], hot: true }, { text: ` oynandı: ${top[1]} takım bu dizilişle çıktı` }],
+      deck: `${latest.weekNumber}. haftada hangi takım hangi dizilişle oynadı.`,
+      rows,
       full: true,
     });
   }
@@ -2546,15 +2559,15 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
   const layout: [string, string[]][] = [
     ["Haftanın Haberi", ["weeknews"]],
     ["Puan Durumu", ["bestweek", "comeback", "worst", "champion", "riser", "race", "rankmove", "weekstar"]],
-    ["Kaptan Köşesi", ["captaingain", "crowd", "differential"]],
-    ["Diziliş Servisi", ["formloyal", "formattack", "formdefence", "formdist", "formpoints", "formmatrix"]],
+    ["Kadro Köşesi", ["crowd"]],
+    ["Diziliş Servisi", ["formloyal", "formweek", "formmatrix"]],
     ["Tribün Magazin", ["motm", "gentle"]],
     [predFallback ? `Tahmin Köşesi · ${predLatest.weekNumber}. hafta` : "Tahmin Köşesi", ["predresults", "predfeed"]],
     ["Meydan Okuma", ["challengeresults"]],
     ["Basın Toplantısı", ["press"]],
     ["Tribün Sloganları", ["slogans"]],
     ["Haftanın Takımı", ["teamofweek"]],
-    [`Kadrolar Açıldı · ${pickLabel}`, ["pickcaptain", "picksolo", "picktwins"]],
+    [`Kadrolar Açıldı · ${pickLabel}`, ["picksolo", "picktwins"]],
     ["Sezon Rekorları", ["records"]],
   ];
 
