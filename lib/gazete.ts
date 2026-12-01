@@ -2393,7 +2393,7 @@ function buildTeamOfWeekStory(data: GazeteData, W: WeekInfo[]): Story | null {
     ],
     pitch: [line("FWD"), line("MID"), line("DEF"), line("GK")].filter((l) => l.length > 0),
     deck: `Takımın yıldızı ve kaptanı ${cap.name}: ${cap.points} puan. ${clubs} kulüpten oyuncu var.`,
-    after: "Haftanın Takımı sayfasındaki kadro; en çok puan alan oyuncu kaptandır.",
+    after: "Haftanın Kadrosu sayfasındaki karma; en çok puan alan oyuncu kaptandır.",
     full: true,
   };
 }
@@ -2539,7 +2539,6 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
   const squads = useLocked
     ? data.lockedWeek!.picks
     : new Map([...data.picks].map(([u, byWeek]) => [u, byWeek.get(latest.id)] as const).filter((x): x is [string, PickSet] => !!x[1]));
-  const pickLabel = useLocked ? `${data.lockedWeek!.weekNumber}. hafta` : weekLabel(latest);
   const seasonPtsAll = new Map<string, number>();
   for (const w of W) for (const [p, st] of data.stats.get(w.id) ?? []) seasonPtsAll.set(p, (seasonPtsAll.get(p) ?? 0) + st.points);
   Object.assign(stories, buildPickStories(data, squads, seasonPtsAll, latest.id));
@@ -2562,14 +2561,12 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
   const layout: [string, string[]][] = [
     ["Haftanın Haberi", ["weeknews"]],
     ["Puan Durumu", ["bestweek", "comeback", "worst", "champion", "riser", "race", "rankmove", "weekstar"]],
-    ["Kadro Köşesi", ["crowd"]],
+    ["Kadro Köşesi", ["crowd", "motm", "gentle", "picksolo", "picktwins"]],
     ["Diziliş Servisi", ["formloyal", "formweek", "formmatrix"]],
-    ["Tribün Magazin", ["motm", "gentle"]],
     [predFallback ? `Tahmin Köşesi · ${predLatest.weekNumber}. hafta` : "Tahmin Köşesi", ["predresults", "predfeed"]],
     ["Meydan Okuma", ["challengeresults"]],
     ["Tribün Sloganları", ["slogans"]],
-    ["Haftanın Takımı", ["teamofweek"]],
-    [`Kadrolar Açıldı · ${pickLabel}`, ["picksolo", "picktwins"]],
+    ["Haftanın Karması", ["teamofweek"]],
     ["Sezon Rekorları", ["records"]],
     ["Basın Toplantısı", ["press"]],
   ];
