@@ -631,6 +631,7 @@ export default function LigGazetesiPage() {
   const meId = session?.user.id;
   const arenaShown =
     !!data && !!meId && selected !== null && data.weeks.length > 0 && selected === data.weeks[data.weeks.length - 1].weekNumber;
+  const challengeStories = issue?.sections.find((sec) => sec.title === "Meydan Okuma")?.stories ?? [];
   const pressStories = issue?.sections.find((sec) => sec.title === "Basın Toplantısı")?.stories ?? [];
   const nameOf = (userId: string) => data?.teams.get(userId)?.name ?? "Bir takım";
 
@@ -762,7 +763,7 @@ export default function LigGazetesiPage() {
 
           {data && meId && <GazeteInbox meId={meId} />}
 
-          {issue?.sections.filter((sec) => !(arenaShown && sec.title === "Basın Toplantısı")).map((sec) => (
+          {issue?.sections.filter((sec) => !(arenaShown && (sec.title === "Basın Toplantısı" || sec.title === "Meydan Okuma"))).map((sec) => (
             <section key={sec.title} className="mt-5">
               <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
                 {sec.title}
@@ -780,6 +781,15 @@ export default function LigGazetesiPage() {
             <GazeteArena
               meId={meId!}
               teams={[...data!.teams.values()]}
+              challengeSlot={
+                challengeStories.length > 0 ? (
+                  <div className="mb-3 grid grid-cols-1 gap-3">
+                    {challengeStories.map((s) => (
+                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} />
+                    ))}
+                  </div>
+                ) : undefined
+              }
               pressSlot={
                 pressStories.length > 0 ? (
                   <div className="mb-3 grid grid-cols-1 gap-3">
