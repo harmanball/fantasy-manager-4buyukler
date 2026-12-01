@@ -468,6 +468,35 @@ function StoryCard({
           </tbody>
         </table>
       )}
+      {story.duels && (
+        <div className="flex flex-col gap-2.5">
+          {story.duels.map((d, i) => {
+            const diff = Math.abs(d.cs - d.rs);
+            const tie = d.cs === d.rs;
+            const side = (tm: typeof d.challenger, score: number, won: boolean) => (
+              <Link
+                href={tm.userId === meId ? "/kadro" : `/takim/${tm.userId}`}
+                className={`flex min-w-0 flex-1 flex-col items-center gap-1 text-center ${won || tie ? "" : "opacity-60"}`}
+              >
+                <span className={won ? "rounded-full ring-2 ring-[#ffe9a6]" : ""}>
+                  <TeamEmblem emblem={tm.emblem} color1={tm.color1} color2={tm.color2} size={44} />
+                </span>
+                <span className="w-full truncate font-serif text-[13px] font-bold uppercase tracking-wide">{tm.name}</span>
+                <span className="font-sans text-2xl font-bold leading-none">{score}</span>
+              </Link>
+            );
+            return (
+              <div key={i} className="flex items-center gap-2 bg-gradient-to-br from-[#3a0d12] to-[#7a1a24] px-3 py-3 text-[#ffe9a6]">
+                {side(d.challenger, d.cs, d.cs > d.rs)}
+                <span className="flex-none -rotate-3 bg-[#ffe9a6] px-2.5 py-1 font-sans text-[11px] font-black uppercase tracking-widest text-[#7a1a24]">
+                  {tie ? "BERABERE" : `KAZANDI +${diff}`}
+                </span>
+                {side(d.rival, d.rs, d.rs > d.cs)}
+              </div>
+            );
+          })}
+        </div>
+      )}
       {story.table && (
         <table className="w-full text-[12px]">
           <thead>
