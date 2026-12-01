@@ -2321,15 +2321,16 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
   const facts = computeFacts(data, W);
   const stories = buildStories(data, W, facts, latest.weekNumber);
   // Tahmin Köşesi: sayının haftasında henüz skor girilmiş tahminli maç yoksa (hafta yeni başladı),
-  // bir önceki haftanın tahmin sonuçları gösterilir.
+  // bir önceki haftanın tahmin sonuçları gösterilir (en fazla 1 hafta geriye).
   const hasScoredPred = (wid: number) =>
     (data.fixtures.get(wid) ?? []).some(
       (f) => f.ts !== null && f.os !== null && [...data.predictions.values()].some((bw) => bw.get(wid)?.has(f.team))
     );
   let predW = W;
   if (!hasScoredPred(latest.id)) {
-    // Skoru girilmiş tahminli en yakın önceki haftaya kadar geri git.
-    for (let i = W.length - 2; i >= 0; i--) {
+    // Yalnızca BİR önceki haftaya bak (hafta yeni başladıysa). Daha eski haftanın
+    // tahminleri güncel sayıda gösterilmez; o durumda köşe sadece sezon tahmin tablosuyla kalır.
+    for (let i = W.length - 2; i >= Math.max(0, W.length - 2); i--) {
       if (hasScoredPred(W[i].id)) {
         predW = W.slice(0, i + 1);
         break;
