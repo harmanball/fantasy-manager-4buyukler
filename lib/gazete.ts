@@ -2708,6 +2708,21 @@ function buildLensStory(data: GazeteData, W: WeekInfo[]): Story | null {
     return !(wfix.some((x) => x.team === oc) && f.team > oc);
   });
 
+  // Ligde her oyuncuyu kaç takım seçmiş (tek seçen bilgisi için)
+  const owners = new Map<string, number>();
+  for (const s of squads) for (const p of s.sq.playerIds) owners.set(p, (owners.get(p) ?? 0) + 1);
+  // Haftanın puan sıralaması
+  const weekSorted = [...squads].sort((a, b) => b.pts - a.pts);
+  const topPts = weekSorted[0].pts;
+  const secondPts = weekSorted[1]?.pts ?? 0;
+  const lowPts = weekSorted[weekSorted.length - 1].pts;
+  const formOf = (set: PickSet | undefined): string | null => {
+    if (!set || set.playerIds.length === 0) return null;
+    const cnt = { DEF: 0, MID: 0, FWD: 0 } as Record<string, number>;
+    for (const p of set.playerIds) { const pos = data.players.get(p)?.position; if (pos && pos in cnt) cnt[pos]++; }
+    return `${cnt.DEF}-${cnt.MID}-${cnt.FWD}`;
+  };
+
   const cards: NonNullable<Story["lens"]> = [];
   for (const s of squads) {
     type Cand = { score: number; tone: "warn" | "good" | "info"; text: string; sub?: string };
@@ -2822,6 +2837,99 @@ function buildLensStory(data: GazeteData, W: WeekInfo[]): Story | null {
     const prevIdx = rankPrev.indexOf(s.u);
     const move = nowIdx >= 0 && prevIdx >= 0 ? prevIdx - nowIdx : 0;
     if (Math.abs(move) >= 2) c.push({ score: 55 + Math.abs(move) * 5, tone: move > 0 ? "good" : "warn", text: move > 0 ? `Genel sıralamada ${move} basamak yükseldi` : `Genel sıralamada ${-move} basamak düştü` });
+
+    // ── Yeni hap bilgiler ──
+    const prevSet = prevWeek ? data.picks.get(s.u)?.get(prevWeek.id) : undefined;
+    const prevIds = prevSet?.playerIds ?? [];
+    const curSet = new Set(ids);
+    const prevSetIds = new Set(prevIds);
+    const pts = (p: string) => stat.get(p)?.points ?? 0;
+
+    // 12) Pişmanlık: kadrosundan çıkardığı oyuncu bu hafta çok puan yaptı
+    if (prevIds.length > 0) {
+      const removed = prevIds.filter((p) => !curSet.has(p));
+      const bestOut = [...removed].sort((a, b) => pts(b) - pts(a))[0];
+      if (bestOut && pts(bestOut) >= 8)
+        c.push({ score: 58 + pts(bestOut) * 3, tone: "warn", text: `Kadrosundan çıkardığı ${lastName(pname(bestOut))} bu hafta ${pts(bestOut)} puan yaptı`, sub: "Pişmanlık" });
+
+      // 13) Transferin getirisi
+      const added = ids.filter((p) => !prevSetIds.has(p));
+      if (added.length >= 2) {
+        const sum = added.reduce((a, p) => a + pts(p), 0);
+        if (sum <= 3) c.push({ score: 72, tone: "warn", text: `Haftaya aldığı ${added.length} yeni oyuncu toplam ${sum} puan getirdi`, sub: "Transfer tutmadı" });
+        else if (sum / added.length >= 7) c.push({ score: 48 + sum, tone: "good", text: `Haftaya aldığı ${added.length} yeni oyuncu toplam ${sum} puan getirdi`, sub: "Transfer tuttu" });
+      } else if (added.length === 1) {
+        const a1 = added[0];
+        if (pts(a1) <= 1 && (stat.get(a1)?.minutes ?? 0) <= 0) { /* hiç oynamayan zaten 1. maddede */ }
+        else if (pts(a1) >= 10) c.push({ score: 44 + pts(a1), tone: "good", text: `Haftaya aldığı ${lastName(pname(a1))} ${pts(a1)} puan getirdi`, sub: "Transfer tuttu" });
+      }
+    }
+
+    // 14) Tek oyuncuya bağımlılık
+    {
+      const total = played.reduce((a, p) => a + Math.max(0, pts(p)), 0);
+      const topP = [...played].sort((a, b) => pts(b) - pts(a))[0];
+      if (topP && total > 0) {
+        const share = Math.round((pts(topP) / total) * 100);
+        if (share >= 35) c.push({ score: 30 + share * 0.6, tone: "info", text: `Kadro puanının %${share}'i tek oyuncudan geldi`, sub: `${lastName(pname(topP))}: ${pts(topP)} puan` });
+      }
+    }
+
+    // 15) Ligde tek seçen
+    {
+      const solo = played.filter((p) => owners.get(p) === 1 && squads.length >= 4);
+      const best = [...solo].sort((a, b) => pts(b) - pts(a))[0];
+      if (best) {
+        if (pts(best) >= 6) c.push({ score: 50 + pts(best) * 2, tone: "good", text: `Ligde yalnızca o seçti: ${lastName(pname(best))}, ${pts(best)} puan getirdi`, sub: "Farklı seçim tuttu" });
+        else if (pts(best) <= 1) c.push({ score: 40, tone: "warn", text: `Ligde yalnızca o seçti: ${lastName(pname(best))}, ${pts(best)} puan getirdi`, sub: "Farklı seçim tutmadı" });
+      }
+    }
+
+    // 16) Bonus avcısı: 8,0 ve üstü maç puanı
+    {
+      const hi = played.filter((p) => (stat.get(p)?.rating ?? 0) >= 8);
+      if (hi.length > 0) c.push({ score: 40 + hi.length * 12, tone: "good", text: `Kadrosunda 8,0 üstü maç puanı alan ${hi.length} oyuncu var`, sub: `+${hi.length * 2} puan bonus: ${hi.slice(0, 3).map((p) => lastName(pname(p))).join(", ")}` });
+    }
+
+    // 17) Düşük puanlılar
+    {
+      const low = played.filter((p) => pts(p) < 2);
+      if (low.length >= 3) c.push({ score: 30 + low.length * 6, tone: "warn", text: `Kadrosunda ${low.length} oyuncu 2 puanın altında kaldı` });
+    }
+
+    // 18) Kendi ortalamasına göre
+    {
+      const own = W.slice(0, -1).map((w) => data.scores.get(s.u)?.get(w.id)).filter((x): x is number => x !== undefined);
+      if (own.length >= 3) {
+        const ownAvg = own.reduce((a, b) => a + b, 0) / own.length;
+        const diff = Math.round(s.pts - ownAvg);
+        if (Math.abs(diff) >= 8)
+          c.push({ score: 33 + Math.abs(diff), tone: diff > 0 ? "good" : "warn", text: `Sezon ortalaması ${Math.round(ownAvg)}, bu hafta ${s.pts}: ortalamasının ${Math.abs(diff)} puan ${diff > 0 ? "üstünde" : "altında"}` });
+      }
+    }
+
+    // 19) Haftanın farkı
+    if (s.pts === topPts) c.push({ score: 78, tone: "good", text: `Haftanın birincisi${secondPts < topPts ? `: ikinciden ${topPts - secondPts} puan önde` : ""}` });
+    else if (topPts - s.pts <= 3) c.push({ score: 58, tone: "info", text: `Haftanın birincisine yalnızca ${topPts - s.pts} puan kaldı` });
+    else if (s.pts === lowPts) c.push({ score: 56, tone: "warn", text: `Haftanın son sırası: birinciden ${topPts - s.pts} puan geride` });
+
+    // 20) Diziliş değişimi
+    {
+      const f = formOf(s.sq), fp = formOf(prevSet);
+      if (f && fp && f !== fp) c.push({ score: 38, tone: "info", text: `Bu hafta ${f} dizdi, önceki hafta ${fp} kullanmıştı` });
+    }
+
+    // 21) Kulüp ağırlığı
+    {
+      const byClub = new Map<string, number>();
+      let total = 0;
+      for (const p of played) { const cl = data.players.get(p)?.club; const v = Math.max(0, pts(p)); if (cl && CLUB_NAMES[cl]) { byClub.set(cl, (byClub.get(cl) ?? 0) + v); total += v; } }
+      const topC = [...byClub.entries()].sort((a, b) => b[1] - a[1])[0];
+      if (topC && total > 0) {
+        const share = Math.round((topC[1] / total) * 100);
+        if (share >= 50) c.push({ score: 28 + share * 0.3, tone: "info", text: `Kadro puanının %${share}'i ${CLUB_NAMES[topC[0]]} oyuncularından geldi` });
+      }
+    }
 
     c.sort((a, b) => b.score - a.score);
     const items = c.slice(0, 4).map(({ tone, text, sub }) => ({ tone, text, sub }));
