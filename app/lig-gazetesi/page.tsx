@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { TeamsRaceChart } from "@/components/TeamsRaceChart";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { TeamEmblem } from "@/components/TeamEmblem";
@@ -618,6 +619,7 @@ function StoryCard({
 // Bölüm başlıkları: bazı bölümler Meydan Okuma / Basın Toplantısı gibi renkli banner alır.
 const SECTION_BANNERS: { match: string; icon: string; from: string; to: string; ink: string; sub: string; note?: string }[] = [
   { match: "Puan Durumu", icon: "🏆", from: "#0b2e22", to: "#1d7a57", ink: "#b9f0d4", sub: "Genel sıralama, haftanın en iyileri ve yükselenler." },
+  { match: "Veri-Grafik", icon: "📈", from: "#3a0b1f", to: "#b0264f", ink: "#ffd0de", sub: "Sıralama yarışı, haftalık sıralama ve puan yarışı grafikleri." },
   { match: "Kadro Köşesi", icon: "👕", from: "#0b2b3f", to: "#1e6a94", ink: "#bfe6ff", sub: "Haftanın oyuncusu, karması ve kadroların gözdeleri." },
   { match: "Diziliş Servisi", icon: "📋", from: "#1d2433", to: "#4a5a7a", ink: "#d6e0f5", sub: "Hangi takım hangi dizilişle sahaya çıktı?" },
   { match: "Tahmin Köşesi", icon: "🔮", from: "#25083f", to: "#6a2fb0", ink: "#e3ccff", sub: "Skor tahminleri ve haftanın en başarılı kahinleri.", note: "Not: Tahmin puanları lig sıralamasına etki etmez. Tamamen keyfi, eğlence amaçlı bir hesaplamadır." },
@@ -834,14 +836,30 @@ export default function LigGazetesiPage() {
           {data && meId && <GazeteInbox meId={meId} />}
 
           {issue?.sections.filter((sec) => !(arenaShown && (sec.title === "Basın Toplantısı" || sec.title === "Meydan Okuma"))).map((sec) => (
-            <section key={sec.title} className="mt-5">
-              <SectionHead title={sec.title} />
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {sec.stories.map((s) => (
-                  <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} />
-                ))}
-              </div>
-            </section>
+            <Fragment key={sec.title}>
+              {/* Veri-Grafik: Kadro Köşesi'nin hemen üstünde; Lig Sıralaması'ndaki grafiklerin aynısı. */}
+              {sec.title.startsWith("Kadro Köşesi") && selected !== null && selected >= 2 && (
+                <section className="mt-5">
+                  <SectionHead title="Veri-Grafik" />
+                  <div className="rounded-sm border border-charcoal/15 bg-white/60 p-3">
+                    <TeamsRaceChart
+                      startWeek={1}
+                      endWeek={selected}
+                      subtitle={`Haftalar 1–${selected}`}
+                      meId={meId}
+                    />
+                  </div>
+                </section>
+              )}
+              <section className="mt-5">
+                <SectionHead title={sec.title} />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {sec.stories.map((s) => (
+                    <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} />
+                  ))}
+                </div>
+              </section>
+            </Fragment>
           ))}
 
           {arenaShown && (
