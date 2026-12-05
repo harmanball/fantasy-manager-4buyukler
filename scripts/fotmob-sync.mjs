@@ -4,7 +4,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { appendFileSync } from "node:fs";
-import { discoverMatches, fetchMatch, parseMatch, toBlock, norm, FOTMOB_TEAM_IDS } from "./fotmob-lib.mjs";
+import { discoverMatches, fetchMatch, parseMatch, toBlock, norm, FOTMOB_TEAM_IDS, SUPER_LIG_ID } from "./fotmob-lib.mjs";
 
 const MODE = (process.env.MODE || "shadow").toLowerCase();
 const DRY = process.env.DRY === "1";
@@ -69,6 +69,8 @@ function resolve(fp, code, players) {
 
 async function handleMatch(c, players, prev, gwsTouched) {
   const pp = await fetchMatch(c.id);
+  const lid = Number(pp.general.parentLeagueId ?? pp.general.leagueId);
+  if (lid !== SUPER_LIG_ID) { say(`Maç ${c.id} (${pp.general.matchName}) Süper Lig değil (${pp.general.leagueName}), atlandı.`); return; }
   // 1) kadrodaki herkesi eşle (mevki için gerekli)
   const code = (tid) => Object.entries(FOTMOB_TEAM_IDS).find(([, id]) => id === tid)?.[0];
   const map = new Map(); // fotmobId -> {player, how}
