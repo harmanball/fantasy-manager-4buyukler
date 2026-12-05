@@ -620,12 +620,62 @@ function StoryCard({
 const SECTION_BANNERS: { match: string; icon: string; from: string; to: string; ink: string; sub: string; note?: string }[] = [
   { match: "Puan Durumu", icon: "🏆", from: "#0b2e22", to: "#1d7a57", ink: "#b9f0d4", sub: "Genel sıralama, haftanın en iyileri ve yükselenler." },
   { match: "Veri-Grafik", icon: "📈", from: "#3a0b1f", to: "#b0264f", ink: "#ffd0de", sub: "Sıralama yarışı, haftalık sıralama ve puan yarışı grafikleri." },
+  { match: "Takımlar Mercek Altında", icon: "🔍", from: "#1c1c1c", to: "#6b4a1f", ink: "#ffe9b8", sub: "Bu hafta her takımın kadrosunda neler oldu? Hap bilgiler." },
   { match: "Kadro Köşesi", icon: "👕", from: "#0b2b3f", to: "#1e6a94", ink: "#bfe6ff", sub: "Haftanın oyuncusu, karması ve kadroların gözdeleri." },
   { match: "Diziliş Servisi", icon: "📋", from: "#1d2433", to: "#4a5a7a", ink: "#d6e0f5", sub: "Hangi takım hangi dizilişle sahaya çıktı?" },
   { match: "Tahmin Köşesi", icon: "🔮", from: "#25083f", to: "#6a2fb0", ink: "#e3ccff", sub: "Skor tahminleri ve haftanın en başarılı kahinleri.", note: "Not: Tahmin puanları lig sıralamasına etki etmez. Tamamen keyfi, eğlence amaçlı bir hesaplamadır." },
   { match: "Tribün Sloganları", icon: "📣", from: "#4a2005", to: "#c8601a", ink: "#ffd9b3", sub: "Takımların yeni sloganları, tepkini ver." },
   { match: "Sezon Rekorları", icon: "🏅", from: "#3a2a05", to: "#a8800f", ink: "#ffeaa0", sub: "Sezonun rekorları bir arada." },
 ];
+
+
+// Yazı rengi: koyu zeminde beyaz, açık zeminde siyah.
+function readableOn(hex: string): string {
+  const h = hex.replace("#", "");
+  const n = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const r = parseInt(n.slice(0, 2), 16), g = parseInt(n.slice(2, 4), 16), b = parseInt(n.slice(4, 6), 16);
+  if ([r, g, b].some((x) => isNaN(x))) return "#ffffff";
+  return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? "#1a1a1a" : "#ffffff";
+}
+
+// Takımlar Mercek Altında: her takım için haftanın hap bilgileri (kart görünümü).
+function LensCards({ story }: { story: Story }) {
+  const ICON = { warn: "⚠️", good: "✅", info: "🔎" } as const;
+  const TONE = { warn: "font-bold text-red-800", good: "font-bold text-green-800", info: "text-charcoal" } as const;
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
+      {story.lens?.map((c) => {
+        const ink = readableOn(c.team.color1);
+        return (
+          <div key={c.team.userId} className="overflow-hidden rounded-sm border border-charcoal/15 bg-white">
+            <div className="flex items-center gap-2 px-2.5 py-2" style={{ background: c.team.color1, color: ink }}>
+              <TeamEmblem emblem={c.team.emblem} color1={c.team.color1} color2={c.team.color2} size={28} />
+              <b className="min-w-0 break-words font-serif text-[15px] leading-tight">{c.team.name}</b>
+              <span
+                className="ml-auto flex-none rounded-full px-2 py-0.5 text-[11px] font-bold"
+                style={{ background: ink === "#ffffff" ? "rgba(0,0,0,0.3)" : "rgba(255,255,255,0.55)" }}
+              >
+                {c.points} puan{c.rank > 0 ? ` · ${c.rank}. sıra` : ""}
+                {c.move !== 0 ? (c.move > 0 ? ` (↑${c.move})` : ` (↓${-c.move})`) : ""}
+              </span>
+            </div>
+            <ul className="flex flex-col gap-1.5 px-3 py-2.5 text-[12.5px] leading-snug">
+              {c.items.map((it, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="w-[18px] flex-none">{ICON[it.tone]}</span>
+                  <span className={TONE[it.tone]}>
+                    {it.text}
+                    {it.sub && <span className="block text-[11.5px] font-normal text-charcoal/60">{it.sub}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 function SectionHead({ title }: { title: string }) {
   const b = SECTION_BANNERS.find((x) => title.startsWith(x.match));
@@ -854,9 +904,13 @@ export default function LigGazetesiPage() {
               <section className="mt-5">
                 <SectionHead title={sec.title} />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {sec.stories.map((s) => (
-                    <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} />
-                  ))}
+                  {sec.stories.map((s) =>
+                    s.lens ? (
+                      <LensCards key={s.id} story={s} />
+                    ) : (
+                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} />
+                    )
+                  )}
                 </div>
               </section>
             </Fragment>
