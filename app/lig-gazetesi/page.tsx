@@ -616,11 +616,11 @@ function StoryCard({
 }
 
 // Bölüm başlıkları: bazı bölümler Meydan Okuma / Basın Toplantısı gibi renkli banner alır.
-const SECTION_BANNERS: { match: string; icon: string; from: string; to: string; ink: string; sub: string }[] = [
+const SECTION_BANNERS: { match: string; icon: string; from: string; to: string; ink: string; sub: string; note?: string }[] = [
   { match: "Puan Durumu", icon: "🏆", from: "#0b2e22", to: "#1d7a57", ink: "#b9f0d4", sub: "Genel sıralama, haftanın en iyileri ve yükselenler." },
   { match: "Kadro Köşesi", icon: "👕", from: "#0b2b3f", to: "#1e6a94", ink: "#bfe6ff", sub: "Haftanın oyuncusu, karması ve kadroların gözdeleri." },
   { match: "Diziliş Servisi", icon: "📋", from: "#1d2433", to: "#4a5a7a", ink: "#d6e0f5", sub: "Hangi takım hangi dizilişle sahaya çıktı?" },
-  { match: "Tahmin Köşesi", icon: "🔮", from: "#25083f", to: "#6a2fb0", ink: "#e3ccff", sub: "Skor tahminleri ve haftanın en başarılı kahinleri." },
+  { match: "Tahmin Köşesi", icon: "🔮", from: "#25083f", to: "#6a2fb0", ink: "#e3ccff", sub: "Skor tahminleri ve haftanın en başarılı kahinleri.", note: "Not: Tahmin puanları lig sıralamasına etki etmez. Tamamen keyfi, eğlence amaçlı bir hesaplamadır." },
   { match: "Tribün Sloganları", icon: "📣", from: "#4a2005", to: "#c8601a", ink: "#ffd9b3", sub: "Takımların yeni sloganları, tepkini ver." },
   { match: "Sezon Rekorları", icon: "🏅", from: "#3a2a05", to: "#a8800f", ink: "#ffeaa0", sub: "Sezonun rekorları bir arada." },
 ];
@@ -644,6 +644,7 @@ function SectionHead({ title }: { title: string }) {
       <div>
         <div className="font-serif text-xl font-bold uppercase tracking-wide text-[#ffe9a6]">{title}</div>
         <p className="mt-0.5 text-xs opacity-90">{b.sub}</p>
+        {b.note && <p className="mt-1.5 text-[11px] italic opacity-80">{b.note}</p>}
       </div>
     </div>
   );
