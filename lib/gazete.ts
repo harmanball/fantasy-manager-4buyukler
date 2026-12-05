@@ -30,6 +30,9 @@ interface StatRow {
   motm: boolean;
   yellow: number;
   red: number;
+  goals: number;
+  assists: number;
+  rating: number | null; // FotMob maç puanı
 }
 
 interface PlayerInfo {
@@ -143,7 +146,7 @@ export async function loadGazeteData(): Promise<GazeteData> {
       ]),
       fetchAll(
         "player_stats",
-        "player_id, gameweek_id, points, minutes, is_motm, yellow_card, red_card",
+        "player_id, gameweek_id, points, minutes, is_motm, yellow_card, red_card, match_rating, goals, assists",
         ["gameweek_id", "player_id"]
       ),
       fetchAll("players", "id, name, position, teams(short_code)", ["id"]),
@@ -222,6 +225,9 @@ export async function loadGazeteData(): Promise<GazeteData> {
       motm: !!r.is_motm,
       yellow: (r.yellow_card as number) ?? 0,
       red: (r.red_card as number) ?? 0,
+      goals: (r.goals as number) ?? 0,
+      assists: (r.assists as number) ?? 0,
+      rating: r.match_rating === null || r.match_rating === undefined ? null : Number(r.match_rating),
     };
     const pid = canon(r.player_id as string);
     const prev = stats.get(gw)!.get(pid);
@@ -404,6 +410,14 @@ export interface Story {
   slogans?: { team: GazeteTeam; old: string | null; now: string }[];
   qa?: { id: number; asker: GazeteTeam; target: GazeteTeam; question: string; answer: string }[];
   pitch?: { tag: string; name: string; value: string; cap?: boolean }[][];
+  // Takımlar Mercek Altında: her takım için haftanın hap bilgileri
+  lens?: {
+    team: GazeteTeam;
+    points: number;
+    rank: number;
+    move: number; // + yükseldi, - düştü
+    items: { tone: "warn" | "good" | "info"; text: string; sub?: string }[];
+  }[];
   full?: boolean;
 }
 
@@ -2633,6 +2647,197 @@ function buildPressStory(data: GazeteData, W: WeekInfo[]): Story | null {
 
 // weekNumber'a kadar olan tüm veriyle "o günkü" gazeteyi üretir — eski sayılar
 // arşivde ayrıca saklanmaz, her seferinde o haftaya kadarki veriden yeniden çıkarılır.
+
+// ───────── Takımlar Mercek Altında ─────────
+// Her takım için sayının haftasına ait hap bilgiler. Adaylar "dikkat çekicilik" puanıyla
+// sıralanır; en çok dikkat çeken 4 tanesi gösterilir.
+function buildLensStory(data: GazeteData, W: WeekInfo[]): Story | null {
+  const latest = W[W.length - 1];
+  const prevWeek = W[W.length - 2];
+  const stat = data.stats.get(latest.id);
+  if (!stat) return null;
+  const pname = (id: string) => data.players.get(id)?.name ?? "?";
+  const f1 = (n: number) => n.toFixed(1).replace(".", ",");
+
+  const cum = cumulativeTotals(data, W);
+  const rankNow = rankedUsers(data, cum[cum.length - 1]);
+  const rankPrev = cum.length > 1 ? rankedUsers(data, cum[cum.length - 2]) : [];
+
+  // Her takımın kadrosu, haftalık puanı ve ortalama maç puanı
+  const squads: { u: string; team: GazeteTeam; sq: PickSet; pts: number; ratings: number[] }[] = [];
+  for (const [u, team] of data.teams) {
+    const sq = data.picks.get(u)?.get(latest.id);
+    if (!sq || sq.playerIds.length === 0) continue;
+    const ratings: number[] = [];
+    for (const p of sq.playerIds) {
+      const st = stat.get(p);
+      if (st && st.minutes > 0 && st.rating !== null && !isNaN(st.rating)) ratings.push(st.rating);
+    }
+    squads.push({ u, team, sq, pts: data.scores.get(u)?.get(latest.id) ?? 0, ratings });
+  }
+  if (squads.length < 2) return null;
+  const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  const teamAvgs = squads.map((s) => avg(s.ratings)).filter((x): x is number => x !== null);
+  const leagueAvg = avg(teamAvgs);
+
+  // Önceki haftaya göre değişen oyuncu sayısı
+  const changed = new Map<string, number>();
+  if (prevWeek) {
+    for (const s of squads) {
+      const prev = data.picks.get(s.u)?.get(prevWeek.id);
+      if (!prev || prev.playerIds.length === 0) continue;
+      const ps = new Set(prev.playerIds);
+      changed.set(s.u, s.sq.playerIds.filter((p) => !ps.has(p)).length);
+    }
+  }
+  const maxChanged = Math.max(0, ...changed.values());
+
+  // Tahmin: o haftanın biten maçları (iki büyüğün oynadığı maç tek sayılır)
+  const CODE_OF = (name: string): string | null => {
+    const n = name.toLocaleLowerCase("tr").replace(/ş/g, "s").replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ü/g, "u");
+    if (n.includes("galatasaray")) return "GS";
+    if (n.includes("fenerbahce")) return "FB";
+    if (n.includes("besiktas")) return "BJK";
+    if (n.includes("trabzonspor")) return "TS";
+    return null;
+  };
+  const wfix = (data.fixtures.get(latest.id) ?? []).filter((f) => f.ts !== null && f.os !== null);
+  const predFix = wfix.filter((f) => {
+    const oc = CODE_OF(f.opponent);
+    if (!oc) return true;
+    return !(wfix.some((x) => x.team === oc) && f.team > oc);
+  });
+
+  const cards: NonNullable<Story["lens"]> = [];
+  for (const s of squads) {
+    type Cand = { score: number; tone: "warn" | "good" | "info"; text: string; sub?: string };
+    const c: Cand[] = [];
+    const ids = s.sq.playerIds;
+    const played = ids.filter((p) => (stat.get(p)?.minutes ?? 0) > 0);
+    const benched = ids.filter((p) => (stat.get(p)?.minutes ?? 0) <= 0);
+
+    // 1) Hiç oynamayanlar
+    if (benched.length > 0) {
+      c.push({
+        score: 85 + benched.length * 3,
+        tone: "warn",
+        text: benched.length === 1 ? "Bu hafta hiç oynamayan 1 futbolcu aldı" : `Bu hafta hiç oynamayan ${benched.length} futbolcu aldı`,
+        sub: `Hiç forma giymeyen: ${benched.slice(0, 3).map((p) => lastName(pname(p))).join(", ")}${benched.length > 3 ? "…" : ""}`,
+      });
+    } else {
+      const mins = ids.reduce((a, p) => a + (stat.get(p)?.minutes ?? 0), 0);
+      c.push({ score: 30, tone: "good", text: ids.length === 11 ? "11 oyuncunun hepsi forma giydi" : "Kadrosundaki tüm oyuncular forma giydi", sub: `Toplam ${mins} dakika` });
+    }
+
+    // 2) Kaptan
+    if (s.sq.captainId) {
+      const cp = s.sq.captainId;
+      const cs = stat.get(cp);
+      if (!cs || cs.minutes <= 0) {
+        c.push({ score: 100, tone: "warn", text: `Kaptanı ${lastName(pname(cp))} hiç oynamadı: çarpan boşa gitti`, sub: "Kaptan puanı yalnızca oynayan oyuncuya çarpan olur" });
+      } else {
+        const got = cs.points * data.captainMult;
+        const share = s.pts > 0 ? Math.round((got / s.pts) * 100) : 0;
+        if (cs.points <= 2) c.push({ score: 70, tone: "warn", text: `Kaptanı ${lastName(pname(cp))} yalnızca ${got} puan getirdi`, sub: "Kaptan seçimi bu hafta tutmadı" });
+        else
+          c.push({
+            score: share >= 50 ? 62 : 32,
+            tone: share >= 50 ? "good" : "info",
+            text: `Kaptanı ${lastName(pname(cp))} ${got} puan getirdi`,
+            sub: s.pts > 0 ? `Puanın %${Math.min(100, share)}'i kaptandan` : undefined,
+          });
+      }
+    }
+
+    // 3) Maç puanı ortalaması
+    const my = avg(s.ratings);
+    if (my !== null && leagueAvg !== null) {
+      const d = my - leagueAvg;
+      c.push({
+        score: 22 + Math.abs(d) * 70,
+        tone: d >= 0.3 ? "good" : d <= -0.3 ? "warn" : "info",
+        text: `Kadrosundaki oyuncuların maç puanı ortalaması ${f1(my)}`,
+        sub: `Lig ortalaması ${f1(leagueAvg)}`,
+      });
+    }
+
+    // 4) Transfer
+    const ch = changed.get(s.u);
+    if (ch !== undefined) {
+      if (ch > 0 && ch === maxChanged) c.push({ score: 80, tone: "info", text: `${ch} oyuncu değiştirdi: haftanın en çok transferi`, sub: "Önceki haftaya göre" });
+      else if (ch >= 3) c.push({ score: 45, tone: "info", text: `${ch} oyuncu değiştirdi`, sub: "Önceki haftaya göre" });
+      else if (ch === 0) c.push({ score: 20, tone: "info", text: "Kadrosuna hiç dokunmadı", sub: "Önceki haftanın kadrosuyla çıktı" });
+    }
+
+    // 5) Kartlar
+    const yel = ids.reduce((a, p) => a + (stat.get(p)?.yellow ?? 0), 0);
+    const red = ids.reduce((a, p) => a + (stat.get(p)?.red ?? 0), 0);
+    if (yel + red > 0) {
+      const pen = yel + red * 3;
+      c.push({ score: 28 + (yel + red * 3) * 9, tone: "warn", text: `Kadroda ${yel > 0 ? `${yel} sarı` : ""}${yel > 0 && red > 0 ? " ve " : ""}${red > 0 ? `${red} kırmızı` : ""} kart: −${pen} puan` });
+    }
+
+    // 6) Gol / asist
+    const goals = ids.reduce((a, p) => a + (stat.get(p)?.goals ?? 0), 0);
+    const assists = ids.reduce((a, p) => a + (stat.get(p)?.assists ?? 0), 0);
+    if (goals + assists >= 2) {
+      const best = [...played].sort((a, b) => (stat.get(b)?.points ?? 0) - (stat.get(a)?.points ?? 0))[0];
+      c.push({ score: 24 + (goals + assists) * 8, tone: "good", text: `Kadrosunda ${goals} gol, ${assists} asist var`, sub: best ? `En çok: ${lastName(pname(best))} ${stat.get(best)!.points} puan` : undefined });
+    }
+
+    // 7) Maçın Yıldızı
+    const motm = ids.find((p) => stat.get(p)?.motm);
+    if (motm) c.push({ score: 90, tone: "good", text: `${lastName(pname(motm))} Maçın Yıldızı seçildi`, sub: "Puanı ikiye katlandı" });
+
+    // 8) Kulüp dağılımı
+    const clubCount = new Map<string, number>();
+    for (const p of ids) { const cl = data.players.get(p)?.club; if (cl && CLUB_NAMES[cl]) clubCount.set(cl, (clubCount.get(cl) ?? 0) + 1); }
+    const missing = Object.keys(CLUB_NAMES).filter((k) => !clubCount.has(k));
+    if (missing.length > 0) c.push({ score: 26, tone: "info", text: `Kadroda hiç ${missing.map((m) => CLUB_NAMES[m]).join(" / ")} oyuncusu yok` });
+    else c.push({ score: 10, tone: "info", text: `Kulüp dağılımı: ${["GS", "FB", "BJK", "TS"].map((k) => `${clubCount.get(k) ?? 0} ${k}`).join(" · ")}` });
+
+    // 9) Tahmin
+    if (predFix.length > 0) {
+      let made = 0, right = 0, exact = 0;
+      for (const f of predFix) {
+        const p = data.predictions.get(s.u)?.get(latest.id)?.get(f.team);
+        if (!p) continue;
+        made++;
+        if (p.tg === f.ts && p.og === f.os) exact++;
+        if (Math.sign(p.tg - p.og) === Math.sign((f.ts as number) - (f.os as number))) right++;
+      }
+      if (made > 0) c.push({ score: 24 + exact * 22 + right * 4, tone: exact > 0 || right === made ? "good" : "info", text: `Tahmin: ${made} maçta ${right} doğru sonuç`, sub: exact > 0 ? `${exact} tam skor 🎯` : undefined });
+    }
+
+    // 10) Haftanın en iyi / en kötü oyuncusu
+    if (played.length > 0) {
+      const byPts = [...played].sort((a, b) => (stat.get(b)?.points ?? 0) - (stat.get(a)?.points ?? 0));
+      const top = byPts[0], low = byPts[byPts.length - 1];
+      if ((stat.get(low)?.points ?? 0) < 0) c.push({ score: 52, tone: "warn", text: `${lastName(pname(low))} ${stat.get(low)!.points} puanla kadroya eksi yazdı` });
+      else c.push({ score: 27, tone: "info", text: `En çok puan getiren: ${lastName(pname(top))} (${stat.get(top)!.points})` });
+    }
+
+    // 11) Sıra değişimi
+    const nowIdx = rankNow.indexOf(s.u);
+    const prevIdx = rankPrev.indexOf(s.u);
+    const move = nowIdx >= 0 && prevIdx >= 0 ? prevIdx - nowIdx : 0;
+    if (Math.abs(move) >= 2) c.push({ score: 55 + Math.abs(move) * 5, tone: move > 0 ? "good" : "warn", text: move > 0 ? `Genel sıralamada ${move} basamak yükseldi` : `Genel sıralamada ${-move} basamak düştü` });
+
+    c.sort((a, b) => b.score - a.score);
+    const items = c.slice(0, 4).map(({ tone, text, sub }) => ({ tone, text, sub }));
+    cards.push({ team: s.team, points: s.pts, rank: nowIdx >= 0 ? nowIdx + 1 : 0, move, items });
+  }
+
+  cards.sort((a, b) => b.points - a.points || a.team.name.localeCompare(b.team.name, "tr"));
+  return {
+    id: "lens",
+    kicker: `${latest.weekNumber}. hafta · hap bilgiler`,
+    headline: [],
+    lens: cards,
+    full: true,
+  };
+}
+
 export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
   const W = data.weeks.filter((w) => w.weekNumber <= weekNumber);
   if (W.length === 0) return null;
@@ -2686,6 +2891,8 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
   if (prec) stories.playerrecords = prec;
   const press = buildPressStory(data, W);
   if (press) stories.press = press;
+  const lens = buildLensStory(data, W);
+  if (lens) stories.lens = lens;
 
   // Kadrolar açıldı: en yeni sayıda, pencere kapandıysa şu an oynanan haftanın kadroları;
   // aksi halde (ve eski sayılarda) o sayının kendi haftasının kadroları.
@@ -2726,6 +2933,7 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
     ["Haftanın Haberi", ["weeknews"]],
     ["Puan Durumu", ["bestweek", "comeback", "worst", "champion", "riser", "race", "rankmove"]],
     ["Kadro Köşesi", ["weekstar", "teamofweek", "transferweek", "crowd", "motm", "gentle", "picksolo", "picktwins"]],
+    ["Takımlar Mercek Altında", ["lens"]],
     ["Diziliş Servisi", ["formloyal", "formweek", "formmatrix"]],
     [predFallback ? `Tahmin Köşesi · ${predLatest.weekNumber}. hafta` : "Tahmin Köşesi", ["predresults", "predfeed"]],
     ["Meydan Okuma", ["challengeresults"]],
