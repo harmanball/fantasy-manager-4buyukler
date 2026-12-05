@@ -15,20 +15,25 @@ export async function fetchTeamGameweekPoints(
 ): Promise<TeamGameweekPlayerPoints[]> {
   const { data, error } = await supabase
     .from("player_stats")
-    .select("points, minutes, is_motm, players(name, team)")
+    .select("points, minutes, is_motm, players(name, teams(short_code))")
     .eq("gameweek_id", gameweekId);
 
-  if (error || !data) return [];
+  if (error || !data) {
+    console.error("Takım puanları çekilemedi:", error?.message);
+    return [];
+  }
 
   const rows = data
     .map((row) => {
       const playerRel = row.players as unknown as
-        | { name: string; team: string }
-        | { name: string; team: string }[];
+        | { name: string; teams: { short_code: string } | { short_code: string }[] }
+        | { name: string; teams: { short_code: string } | { short_code: string }[] }[];
       const player = Array.isArray(playerRel) ? playerRel[0] : playerRel;
+      const teamRel = player?.teams;
+      const code = Array.isArray(teamRel) ? teamRel[0]?.short_code : teamRel?.short_code;
       return {
         name: player?.name ?? "?",
-        team: player?.team ?? "",
+        team: code ?? "",
         points: (row.points as number) ?? 0,
         minutes: (row.minutes as number) ?? 0,
         isMotm: !!row.is_motm,
