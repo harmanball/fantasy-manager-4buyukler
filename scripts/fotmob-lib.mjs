@@ -1,6 +1,7 @@
 // FotMob maç sayfasından (__NEXT_DATA__) oyuncu bazlı veri bloğu üretir.
 // Saf fonksiyonlar: ağ ve veritabanı yok, ham JSON ile test edilebilir.
 
+export const SUPER_LIG_ID = 71; // yalnızca Süper Lig puanlanır
 export const FOTMOB_TEAM_IDS = { BJK: 10188, GS: 8637, FB: 8695, TS: 9752 };
 const CODE_BY_ID = Object.fromEntries(Object.entries(FOTMOB_TEAM_IDS).map(([c, id]) => [id, c]));
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
@@ -26,6 +27,8 @@ export async function discoverMatches() {
     catch (e) { console.warn(`Takım sayfası alınamadı (${code}): ${e.message}`); continue; }
     walk(pp, (o) => {
       if (o && typeof o === "object" && o.id && o.home?.id && o.away?.id && (o.status?.utcTime || o.status?.started !== undefined)) {
+        const lid = o.tournament?.leagueId ?? o.tournament?.id ?? o.leagueId ?? o.parentLeagueId ?? null;
+        if (lid !== null && Number(lid) !== SUPER_LIG_ID) return; // Avrupa/kupa maçlarını ele
         found.set(String(o.id), {
           id: String(o.id), homeId: o.home.id, awayId: o.away.id,
           utc: o.status.utcTime ?? o.status?.startTime ?? null,
