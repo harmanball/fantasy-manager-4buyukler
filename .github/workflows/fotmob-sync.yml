@@ -1,0 +1,38 @@
+name: FotMob otomatik veri
+
+on:
+  schedule:
+    - cron: "*/15 9-21 * * *"      # UTC 09-21 = Türkiye 12:00-00:45; 15 dakikada bir
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "shadow (puana dokunmaz) veya live"
+        default: "shadow"
+      match_ids:
+        description: "Elle maç numarası (boşsa otomatik bulur)"
+        default: ""
+      dry:
+        description: "1 = veritabanına hiç yazma, sadece göster"
+        default: "0"
+
+concurrency:
+  group: fotmob-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm i --no-save --no-audit --no-fund --ignore-scripts @supabase/supabase-js
+      - run: node scripts/fotmob-sync.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MODE: ${{ github.event.inputs.mode || vars.INGEST_MODE || 'shadow' }}
+          MATCH_IDS: ${{ github.event.inputs.match_ids }}
+          DRY: ${{ github.event.inputs.dry || '0' }}
