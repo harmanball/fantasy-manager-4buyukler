@@ -8,6 +8,7 @@ import {
   savePrediction,
   deletePrediction,
 } from "@/lib/predictions";
+import { TEAMS } from "@/lib/teams";
 import { TeamWeekPointsModal } from "./TeamWeekPointsModal";
 
 const TEAM_LABELS: Record<TrackedTeamCode, string> = {
@@ -26,6 +27,52 @@ function formatDate(dateStr: string): string {
     weekday: "long",
   });
 }
+
+
+// Rozet için: 4 büyükten biriyse kulüp renkleri + kısaltma, değilse nötr rozet + baş harfler.
+function codeOfName(name: string): TrackedTeamCode | null {
+  const n = name
+    .toLocaleLowerCase("tr")
+    .replace(/ş/g, "s").replace(/ç/g, "c").replace(/ğ/g, "g")
+    .replace(/ı/g, "i").replace(/ö/g, "o").replace(/ü/g, "u");
+  if (n.includes("galatasaray")) return "GS";
+  if (n.includes("fenerbahce")) return "FB";
+  if (n.includes("besiktas")) return "BJK";
+  if (n.includes("trabzonspor")) return "TS";
+  return null;
+}
+
+function Badge({ code, name }: { code: TrackedTeamCode | null; name: string }) {
+  if (code) {
+    const t = TEAMS[code];
+    return (
+      <span
+        className="flex h-[42px] w-[42px] items-center justify-center rounded-full text-[12px] font-extrabold text-white"
+        style={{
+          background: `linear-gradient(90deg, ${t.c1} 50%, ${t.c2} 50%)`,
+          textShadow: "0 0 3px #000, 0 0 3px #000",
+        }}
+      >
+        {code}
+      </span>
+    );
+  }
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toLocaleUpperCase("tr");
+  return (
+    <span className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-ivory/15 text-[12px] font-extrabold text-white">
+      {initials}
+    </span>
+  );
+}
+
+const CIRCLE =
+  "flex h-[62px] w-[62px] items-center justify-center rounded-full border-2 border-gold bg-[#0a2c20] font-display text-4xl font-black text-ivory shadow-[0_0_14px_rgba(212,165,55,0.28)]";
 
 // Kutular EKRANDA her zaman "ev sahibi - deplasman" sırasındadır: l = soldaki
 // (ev sahibi) takımın golü, r = sağdaki (deplasman). Veritabanında ise
@@ -144,77 +191,126 @@ export function WeeklyFixtures({
             const teamName = TEAM_LABELS[f.team];
             const leftName = f.isHome ? teamName : f.opponent;
             const rightName = f.isHome ? f.opponent : teamName;
+            const leftCode = f.isHome ? f.team : codeOfName(f.opponent);
+            const rightCode = f.isHome ? codeOfName(f.opponent) : f.team;
             const box = boxes[f.team] ?? { l: "", r: "" };
+            const hasPred = box.l !== "" && box.r !== "";
+            const realL = finished ? (f.isHome ? f.teamScore! : f.opponentScore!) : null;
+            const realR = finished ? (f.isHome ? f.opponentScore! : f.teamScore!) : null;
+            let mark: { text: string; cls: string } | null = null;
+            if (finished && hasPred) {
+              const pl = Number(box.l);
+              const pr = Number(box.r);
+              if (pl === realL && pr === realR) mark = { text: "🎯 Tam skor", cls: "text-green-300" };
+              else if (Math.sign(pl - pr) === Math.sign(realL! - realR!))
+                mark = { text: "✓ Doğru sonuç", cls: "text-green-300" };
+              else mark = { text: "✗ Sonuç tutmadı", cls: "text-red-300" };
+            }
+            const dateLine = `${formatDate(f.date)}${f.time ? ` ${f.time}` : ""}`;
             return (
               <div
                 key={f.team}
-                className="rounded-lg bg-ivory/[0.06] px-3 py-2.5"
+                className="overflow-hidden rounded-[14px] border border-gold/20 bg-gradient-to-b from-[#245a46] to-[#1d4a3a] pb-2.5"
               >
-                {/* Oyuncu puanları penceresi sadece maç bittiyse (skor girildiyse)
-                    anlamlı — oynanmamış maçta hiç istatistik olmadığı için
-                    "Puanlar" bağlantısı o zaman gösterilmez. */}
-                <div className="mb-2 flex w-full items-center justify-between gap-2 text-[11px] leading-snug text-ivory/60">
+                <div
+                  className={`py-[3px] text-center text-[10px] font-black tracking-[0.2em] ${
+                    finished ? "bg-gold text-pitch" : "bg-ivory/15 text-white"
+                  }`}
+                >
+                  {finished ? "MAÇ SONUCU" : `YAKINDA · ${dateLine.toLocaleUpperCase("tr")}`}
+                </div>
+
+                <div className="flex items-center justify-between gap-1.5 px-3 pb-1.5 pt-2.5">
+                  <div className="flex w-[92px] flex-col items-center gap-1 text-center text-[12px] font-bold leading-tight text-ivory">
+                    <Badge code={leftCode} name={leftName} />
+                    <span className="break-words">{leftName}</span>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-1">
+                    <div className="flex items-center gap-2">
+                      {finished ? (
+                        <>
+                          <div className={CIRCLE}>{realL}</div>
+                          <div className={CIRCLE}>{realR}</div>
+                        </>
+                      ) : showBoxes ? (
+                        <>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={2}
+                            placeholder="?"
+                            disabled={locked}
+                            value={box.l}
+                            onChange={(e) => handleChange(f, "l", e.target.value)}
+                            aria-label={`${leftName} skoru`}
+                            className={`${CIRCLE} text-center placeholder:text-ivory/30 focus:border-white focus:outline-none disabled:opacity-60`}
+                          />
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={2}
+                            placeholder="?"
+                            disabled={locked}
+                            value={box.r}
+                            onChange={(e) => handleChange(f, "r", e.target.value)}
+                            aria-label={`${rightName} skoru`}
+                            className={`${CIRCLE} text-center placeholder:text-ivory/30 focus:border-white focus:outline-none disabled:opacity-60`}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <div className={`${CIRCLE} !border-ivory/25 !text-2xl !text-ivory/30`}>?</div>
+                          <div className={`${CIRCLE} !border-ivory/25 !text-2xl !text-ivory/30`}>?</div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex w-[92px] flex-col items-center gap-1 text-center text-[12px] font-bold leading-tight text-ivory">
+                    <Badge code={rightCode} name={rightName} />
+                    <span className="break-words">{rightName}</span>
+                  </div>
+                </div>
+
+                {/* Tahmin satırı */}
+                {finished ? (
+                  <div className="mx-auto flex w-max max-w-full items-center gap-2 rounded-full bg-black/25 px-3.5 py-1 text-[11.5px] font-extrabold text-ivory">
+                    {hasPred ? (
+                      <>
+                        <span className="text-[10px] font-bold tracking-[0.1em] text-ivory/60">TAHMİNİN</span>
+                        <span>
+                          {box.l} – {box.r}
+                        </span>
+                        {mark && <span className={mark.cls}>{mark.text}</span>}
+                      </>
+                    ) : (
+                      <span className="text-[10.5px] font-bold text-ivory/60">Bu maça tahmin girmedin</span>
+                    )}
+                  </div>
+                ) : (
+                  showBoxes && (
+                    <p className="text-center text-[10px] font-bold tracking-[0.12em] text-ivory/60">
+                      TAHMİNİN
+                    </p>
+                  )
+                )}
+
+                {/* Alt satır: bilgi + Puanlar butonu (yalnızca maç bittiyse) */}
+                <div className="mt-2 flex items-center justify-between gap-2 px-3 text-[10.5px] leading-snug text-ivory/60">
                   <span>
-                    {teamName} {f.isHome ? "iç sahada" : "deplasmanda"} ·{" "}
-                    {formatDate(f.date)}
-                    {f.time && ` ${f.time}`}
+                    {teamName} {f.isHome ? "iç sahada" : "deplasmanda"}
+                    {finished && ` · ${dateLine}`}
                   </span>
                   {finished && (
                     <button
                       onClick={() => setOpenTeam(f)}
-                      className="shrink-0 text-ivory/70 underline underline-offset-2"
+                      className="shrink-0 rounded-full border border-gold/60 px-3 py-1 text-[11px] font-semibold text-gold hover:bg-gold/10"
                     >
                       Puanlar ›
                     </button>
                   )}
                 </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 break-words text-sm font-medium text-ivory">
-                    {leftName}
-                  </span>
-                  {showBoxes ? (
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={2}
-                        placeholder="–"
-                        disabled={locked}
-                        value={box.l}
-                        onChange={(e) => handleChange(f, "l", e.target.value)}
-                        aria-label={`${leftName} skoru`}
-                        className="h-10 w-10 rounded-lg border border-gold/50 bg-pitch text-center font-display text-lg font-bold text-ivory placeholder:text-ivory/30 focus:border-gold focus:outline-none disabled:opacity-60"
-                      />
-                      <span className="font-bold text-ivory/50">–</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={2}
-                        placeholder="–"
-                        disabled={locked}
-                        value={box.r}
-                        onChange={(e) => handleChange(f, "r", e.target.value)}
-                        aria-label={`${rightName} skoru`}
-                        className="h-10 w-10 rounded-lg border border-gold/50 bg-pitch text-center font-display text-lg font-bold text-ivory placeholder:text-ivory/30 focus:border-gold focus:outline-none disabled:opacity-60"
-                      />
-                    </div>
-                  ) : (
-                    <span className="shrink-0 text-xs text-ivory/50">vs</span>
-                  )}
-                  <span className="min-w-0 flex-1 break-words text-right text-sm font-medium text-ivory">
-                    {rightName}
-                  </span>
-                </div>
-
-                {finished && (
-                  <p className="mt-1.5 text-right text-[11px] text-ivory/70">
-                    Bitti ·{" "}
-                    {f.isHome
-                      ? `${f.teamScore} - ${f.opponentScore}`
-                      : `${f.opponentScore} - ${f.teamScore}`}
-                  </p>
-                )}
               </div>
             );
           })}
