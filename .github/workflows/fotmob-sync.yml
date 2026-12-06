@@ -2,7 +2,9 @@ name: FotMob otomatik veri
 
 on:
   schedule:
-    - cron: "*/15 9-21 * * *"      # UTC 09-21 = Türkiye 12:00-00:45; 15 dakikada bir
+    # GitHub zamanlanmış koşuları geciktirebilir/atlayabilir; bu yüzden sık ve :00'dan uzak dakikalarda.
+    # UTC 09-22 = Türkiye 12:00-01:59
+    - cron: "2,12,22,32,42,52 9-22 * * *"
   workflow_dispatch:
     inputs:
       mode:
