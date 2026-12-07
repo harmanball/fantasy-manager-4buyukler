@@ -236,10 +236,12 @@ export async function fetchTeamOfWeek(gameweekId: number): Promise<TeamOfWeekRes
 // birbiriyle çelişmez.
 export async function fetchWeekTopPlayer(
   gameweekId: number
-): Promise<{ name: string; team: TeamCode; points: number } | null> {
+): Promise<{ id: string; name: string; team: TeamCode; position: Position; points: number } | null> {
   const result = await fetchTeamOfWeek(gameweekId);
   const top = result.players[0];
-  return top ? { name: top.name, team: top.team, points: top.points } : null;
+  return top
+    ? { id: top.id, name: top.name, team: top.team, position: top.position, points: top.points }
+    : null;
 }
 
 // Sezon başından bu yana biriken GENEL TOPLAM puanlara göre en iyi 11'i
