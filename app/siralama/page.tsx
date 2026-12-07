@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { SkeletonRow } from "@/components/Skeleton";
 import { TeamEmblem } from "@/components/TeamEmblem";
 import { JerseyIcon } from "@/components/JerseyIcon";
+import { PlayerPointsModal, ModalPlayerInfo } from "@/components/PlayerPointsModal";
 import { EmblemId } from "@/lib/emblems";
 import { TeamCode } from "@/lib/teams";
 
@@ -56,7 +57,9 @@ interface WeeklyWinRow {
 }
 
 interface WeeklyHighlights {
+  weekId: number;
   teamOfWeek: {
+    user_id: string;
     squad_name: string | null;
     username: string;
     emblem: EmblemId;
@@ -64,8 +67,10 @@ interface WeeklyHighlights {
     team_color2: string;
   } | null;
   playerOfWeek: {
+    id: string;
     name: string;
     team: TeamCode | null;
+    position: string;
     points: number;
   } | null;
 }
@@ -84,6 +89,8 @@ export default function SiralamaPage() {
   const [loading, setLoading] = useState(true);
   const [lastWeekRanks, setLastWeekRanks] = useState<Map<string, number>>(new Map());
   const [highlights, setHighlights] = useState<WeeklyHighlights | null>(null);
+  // "Haftanın Futbolcusu"na tıklanınca açılan puan detay penceresi
+  const [modalPlayer, setModalPlayer] = useState<ModalPlayerInfo | null>(null);
 
   // Sezon takvimi için: hafta numarası -> durum (finished / open / upcoming)
   const [weekStatus, setWeekStatus] = useState<Record<number, string>>({});
@@ -122,7 +129,7 @@ export default function SiralamaPage() {
     // Sadece admin tarafından KAPATILMIŞ haftalar sergilenir; hafta kapanmadan
     // (ör. sadece bir maç oynandıysa) bir önceki kapanmış hafta görünür.
     const lastWeek = await fetchLastFinishedGameweek();
-    if (!lastWeek) return { teamOfWeek: null, playerOfWeek: null };
+    if (!lastWeek) return { weekId: 0, teamOfWeek: null, playerOfWeek: null };
 
     const weekRows = await fetchGameweekLeaderboard(lastWeek.id);
     const teamOfWeek = weekRows.length > 0 ? weekRows[0] : null;
@@ -131,10 +138,10 @@ export default function SiralamaPage() {
     // eşitlik kuralları: puan > reyting > MVP > gol > asist > dakika > galibiyet).
     const top = await fetchWeekTopPlayer(lastWeek.id);
     const playerOfWeek: WeeklyHighlights["playerOfWeek"] = top
-      ? { name: top.name, team: top.team, points: top.points }
+      ? { id: top.id, name: top.name, team: top.team, position: top.position, points: top.points }
       : null;
 
-    return { teamOfWeek, playerOfWeek };
+    return { weekId: lastWeek.id, teamOfWeek, playerOfWeek };
   }
 
   useEffect(() => {
@@ -261,7 +268,14 @@ export default function SiralamaPage() {
               Haftanın Takımı
             </p>
             {highlights.teamOfWeek ? (
-              <>
+              <Link
+                href={
+                  session?.user.id === highlights.teamOfWeek.user_id
+                    ? "/kadro"
+                    : `/takim/${highlights.teamOfWeek.user_id}`
+                }
+                className="flex flex-col items-center gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-ivory/10 active:bg-ivory/15"
+              >
                 <TeamEmblem
                   emblem={highlights.teamOfWeek.emblem}
                   color1={highlights.teamOfWeek.team_color1}
@@ -271,7 +285,7 @@ export default function SiralamaPage() {
                 <p className="text-sm font-medium text-ivory">
                   {highlights.teamOfWeek.squad_name || highlights.teamOfWeek.username}
                 </p>
-              </>
+              </Link>
             ) : (
               <p className="text-xs text-ivory/50">—</p>
             )}
@@ -282,7 +296,15 @@ export default function SiralamaPage() {
               Haftanın Futbolcusu
             </p>
             {highlights.playerOfWeek ? (
-              <>
+              <button
+                type="button"
+                onClick={() => {
+                  const p = highlights.playerOfWeek!;
+                  if (!p.team) return;
+                  setModalPlayer({ id: p.id, name: p.name, team: p.team, position: p.position });
+                }}
+                className="flex flex-col items-center gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-ivory/10 active:bg-ivory/15"
+              >
                 {highlights.playerOfWeek.team ? (
                   <JerseyIcon team={highlights.playerOfWeek.team} size={52} />
                 ) : (
@@ -291,7 +313,7 @@ export default function SiralamaPage() {
                 <p className="text-sm font-medium text-ivory">
                   {highlights.playerOfWeek.name}
                 </p>
-              </>
+              </button>
             ) : (
               <p className="text-xs text-ivory/50">—</p>
             )}
@@ -596,6 +618,14 @@ export default function SiralamaPage() {
           Puanlar eşitse sıralama şuna göre belirlenir: önce en yüksek tek
           hafta puanı, hâlâ eşitse en çok haftalık 1.lik sayısı.
         </p>
+      )}
+
+      {modalPlayer && highlights && (
+        <PlayerPointsModal
+          player={modalPlayer}
+          gameweekId={highlights.weekId || null}
+          onClose={() => setModalPlayer(null)}
+        />
       )}
 
       </div>
