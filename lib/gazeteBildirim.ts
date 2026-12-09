@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { ADMIN_EMAILS } from "./adminConfig";
+import { fetchAnnouncementsForBell } from "./duyuru";
 
 // Lig Gazetesi bildirimleri: meydan okuma, basın toplantısı sorusu ve cevap.
 // Ayrı bildirim tablosu yok; mevcut tablolardan hesaplanır, sadece "gördü" bilgisi tutulur.
 
-export type NotifKind = "challenge" | "question" | "answer" | "approval";
-export type NotifTarget = "arena-meydan" | "arena-basin" | "admin-onay";
+export type NotifKind = "challenge" | "question" | "answer" | "approval" | "announce";
+export type NotifTarget = "arena-meydan" | "arena-basin" | "admin-onay" | "duyuru";
 
 export interface Notif {
   key: string; // "<kind>:<id>"
@@ -131,12 +132,33 @@ export async function fetchNotifications(meId: string): Promise<Notif[]> {
   } catch {
     /* yetki ya da ağ hatasında sessizce atla */
   }
-  return out.sort((a, b) => +new Date(b.at) - +new Date(a.at));
+  // Duyurular: okunmamış / oy verilmemiş olanlar zilde kırmızı bildiri olarak en üstte durur.
+  try {
+    const { list, doneIds } = await fetchAnnouncementsForBell(meId);
+    for (const a of list) {
+      out.push({
+        key: `announce:${a.id}`,
+        kind: "announce",
+        refId: a.id,
+        title: a.headline,
+        sub: `Lig Gazetesi · ${timeAgo(a.created_at)}`,
+        at: a.created_at,
+        unread: !doneIds.has(a.id),
+        pending: false,
+        target: "duyuru",
+      });
+    }
+  } catch {
+    /* tablo henüz kurulmadıysa sessizce atla */
+  }
+  const rank = (n: Notif) => (n.kind === "announce" && n.unread ? 1 : 0);
+  return out.sort((a, b) => rank(b) - rank(a) || +new Date(b.at) - +new Date(a.at));
 }
 
 export async function markSeen(meId: string, all: Pick<Notif, "kind" | "refId">[]): Promise<void> {
   // Üyelik onayı bildirimleri "okundu" olmaz; onaylanınca ya da reddedilince kendiliğinden kalkar.
-  const items = all.filter((i) => i.kind !== "approval");
+  // Duyurular kendi tablosunda (announcement_reads) okundu olur.
+  const items = all.filter((i) => i.kind !== "approval" && i.kind !== "announce");
   if (items.length === 0) return;
   await supabase
     .from("gazete_notif_seen")
