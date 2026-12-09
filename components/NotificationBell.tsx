@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/useSession";
-import { GAZETE_SCROLL, Notif, markSeen, useGazeteNotifications } from "@/lib/gazeteBildirim";
+import { GAZETE_SCROLL, NOTIF_CHANGED, Notif, markSeen, useGazeteNotifications } from "@/lib/gazeteBildirim";
+import { AnnouncementModal } from "@/components/AnnouncementModal";
 
-const ICON: Record<Notif["kind"], string> = { challenge: "⚔️", question: "🎤", answer: "💬", approval: "🆕" };
+const ICON: Record<Notif["kind"], string> = { challenge: "⚔️", question: "🎤", answer: "💬", approval: "🆕", announce: "📣" };
 
 function BellSvg() {
   return (
@@ -29,12 +30,17 @@ export function NotificationBell() {
   const pathname = usePathname();
   const { items } = useGazeteNotifications(meId);
   const [open, setOpen] = useState(false);
+  const [announcementId, setAnnouncementId] = useState<number | null>(null);
 
   if (!meId) return null;
   const unread = items.filter((n) => n.unread);
 
   async function go(n: Notif) {
     setOpen(false);
+    if (n.kind === "announce") {
+      setAnnouncementId(n.refId);
+      return;
+    }
     if (n.target === "admin-onay") {
       if (pathname === "/admin") document.getElementById("uyelik-onayi")?.scrollIntoView({ behavior: "smooth", block: "start" });
       else router.push("/admin#uyelik-onayi");
@@ -82,7 +88,11 @@ export function NotificationBell() {
                     <button
                       onClick={() => go(n)}
                       className={`flex w-full items-start gap-2.5 border-b border-charcoal/10 px-3 py-2.5 text-left hover:bg-charcoal/5 ${
-                        n.unread ? "bg-amber-50" : ""
+                        n.kind === "announce" && n.unread
+                          ? "border-l-4 border-l-red-600 bg-red-50"
+                          : n.unread
+                          ? "bg-amber-50"
+                          : ""
                       }`}
                     >
                       <span
@@ -93,7 +103,12 @@ export function NotificationBell() {
                         {ICON[n.kind]}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className={`block text-[13px] leading-snug ${n.unread ? "font-bold" : ""}`}>{n.title}</span>
+                        {n.kind === "announce" && (
+                          <span className="mb-0.5 inline-block rounded bg-red-600 px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-wider text-white">
+                            DUYURU
+                          </span>
+                        )}
+                        <span className={`block text-[13px] leading-snug ${n.unread ? "font-bold" : ""} ${n.kind === "announce" && n.unread ? "text-red-800" : ""}`}>{n.title}</span>
                         <span className="mt-0.5 block truncate text-[11px] text-charcoal/60">{n.sub}</span>
                       </span>
                     </button>
@@ -103,6 +118,14 @@ export function NotificationBell() {
             )}
           </div>
         </>
+      )}
+      {announcementId !== null && (
+        <AnnouncementModal
+          announcementId={announcementId}
+          meId={meId}
+          onClose={() => setAnnouncementId(null)}
+          onChanged={() => window.dispatchEvent(new Event(NOTIF_CHANGED))}
+        />
       )}
     </div>
   );
