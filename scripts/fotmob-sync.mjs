@@ -43,6 +43,25 @@ async function main() {
     try { await handleMatch(c, players, stateOf[c.id], gwsTouched); }
     catch (e) { say(`❌ Maç ${c.id}: ${e.message}`); process.exitCode = 1; }
   }
+  // Gözlemci: başlangıçtan 4 saat (maç + ~2 saat) sonra hâlâ 'final' olmayan maç için BİR KEZ uyarır.
+  // Uyarı = koşuyu kırmızı bitirmek; GitHub (mobil/e-posta) başarısız koşu bildirimi gönderir.
+  if (!DRY && !FORCE_IDS.length) {
+    const STUCK_MS = 4 * 3600e3;
+    const ids = todo.map((c) => Number(c.id));
+    const { data: fresh } = await sb.from("fotmob_sync_state").select("match_id, state, alerted_at").in("match_id", ids);
+    const fm = Object.fromEntries((fresh ?? []).map((r) => [String(r.match_id), r]));
+    for (const c of todo) {
+      const t = c.utc ? Date.parse(c.utc) : NaN;
+      if (isNaN(t) || now - t < STUCK_MS) continue;
+      const st = fm[c.id];
+      if (st?.state === "final") continue;
+      say(`⚠️ Maç ${c.id}: başlangıçtan ${Math.floor((now - t) / 3600e3)} saat geçti, hâlâ 'final' değil (durum: ${st?.state ?? "kayıt yok"}). Eşleşmeyen oyuncu ya da FotMob verisi kontrol edilmeli.`);
+      if (!st?.alerted_at) {
+        await sb.from("fotmob_sync_state").upsert({ match_id: Number(c.id), alerted_at: new Date().toISOString() });
+        process.exitCode = 1; // yalnızca ilk seferde: tek bildirim
+      }
+    }
+  }
   if (MODE === "live" && !DRY) {
     for (const gw of gwsTouched) {
       const { error } = await sb.rpc("calculate_gameweek_points", { gw_id: gw });
