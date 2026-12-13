@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "shadow (puana dokunmaz) veya live"
-        default: "shadow"
+        description: "Boş bırak = INGEST_MODE değişkeni geçerli. shadow (puana dokunmaz) veya live yazarsan onu ezer"
+        default: ""
       match_ids:
         description: "Elle maç numarası (boşsa otomatik bulur)"
         default: ""
