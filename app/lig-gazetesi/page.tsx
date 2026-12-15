@@ -592,7 +592,7 @@ function StoryCard({
         </div>
       )}
       {story.after && (
-        <p className="mt-auto border-t border-charcoal/15 pt-2 text-[11px] text-charcoal/60">
+        <p className="mt-auto border-t border-charcoal/15 pt-2 text-xs font-bold text-charcoal">
           {story.after}
         </p>
       )}
