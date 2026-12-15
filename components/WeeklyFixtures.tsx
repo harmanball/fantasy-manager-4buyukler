@@ -47,7 +47,7 @@ function Badge({ code, name }: { code: TrackedTeamCode | null; name: string }) {
     const t = TEAMS[code];
     return (
       <span
-        className="flex h-[42px] w-[42px] items-center justify-center rounded-full text-[12px] font-extrabold text-white"
+        className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold text-white"
         style={{
           background: `linear-gradient(90deg, ${t.c1} 50%, ${t.c2} 50%)`,
           textShadow: "0 0 3px #000, 0 0 3px #000",
@@ -65,14 +65,14 @@ function Badge({ code, name }: { code: TrackedTeamCode | null; name: string }) {
     .join("")
     .toLocaleUpperCase("tr");
   return (
-    <span className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-ivory/15 text-[12px] font-extrabold text-white">
+    <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-ivory/15 text-[12px] font-extrabold text-white">
       {initials}
     </span>
   );
 }
 
 const CIRCLE =
-  "flex h-[62px] w-[62px] items-center justify-center rounded-full border-2 border-gold bg-[#0a2c20] font-display text-4xl font-black text-ivory shadow-[0_0_14px_rgba(212,165,55,0.28)]";
+  "flex h-[50px] w-[50px] shrink-0 items-center sm:h-[62px] sm:w-[62px] justify-center rounded-full border-2 border-gold bg-[#0a2c20] font-display text-3xl font-black text-ivory sm:text-4xl shadow-[0_0_14px_rgba(212,165,55,0.28)]";
 
 // Kutular EKRANDA her zaman "ev sahibi - deplasman" sırasındadır: l = soldaki
 // (ev sahibi) takımın golü, r = sağdaki (deplasman). Veritabanında ise
@@ -213,21 +213,21 @@ export function WeeklyFixtures({
                 className="overflow-hidden rounded-[14px] border border-gold/20 bg-gradient-to-b from-[#245a46] to-[#1d4a3a] pb-2.5"
               >
                 <div
-                  className={`py-[3px] text-center text-[10px] font-black tracking-[0.2em] ${
+                  className={`px-2 py-[3px] text-center text-[9px] font-black tracking-[0.1em] sm:text-[10px] sm:tracking-[0.2em] ${
                     finished ? "bg-gold text-pitch" : "bg-ivory/15 text-white"
                   }`}
                 >
                   {finished ? "MAÇ SONUCU" : `YAKINDA · ${dateLine.toLocaleUpperCase("tr")}`}
                 </div>
 
-                <div className="flex items-center justify-between gap-1.5 px-3 pb-1.5 pt-2.5">
-                  <div className="flex w-[92px] flex-col items-center gap-1 text-center text-[12px] font-bold leading-tight text-ivory">
+                <div className="flex items-center justify-between gap-1 px-2 pb-1.5 pt-2.5 sm:gap-1.5 sm:px-3">
+                  <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center text-[11px] font-bold leading-tight text-ivory sm:text-[12px]">
                     <Badge code={leftCode} name={leftName} />
-                    <span className="break-words">{leftName}</span>
+                    <span className="max-w-full break-words [overflow-wrap:anywhere] hyphens-auto">{leftName}</span>
                   </div>
 
                   <div className="flex flex-col items-center gap-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                       {finished ? (
                         <>
                           <div className={CIRCLE}>{realL}</div>
@@ -267,9 +267,9 @@ export function WeeklyFixtures({
                     </div>
                   </div>
 
-                  <div className="flex w-[92px] flex-col items-center gap-1 text-center text-[12px] font-bold leading-tight text-ivory">
+                  <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center text-[11px] font-bold leading-tight text-ivory sm:text-[12px]">
                     <Badge code={rightCode} name={rightName} />
-                    <span className="break-words">{rightName}</span>
+                    <span className="max-w-full break-words [overflow-wrap:anywhere] hyphens-auto">{rightName}</span>
                   </div>
                 </div>
 
