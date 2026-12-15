@@ -410,7 +410,7 @@ export interface Story {
   seasonBoard?: { team: GazeteTeam; points: number; pct: number }[];
   slogans?: { team: GazeteTeam; old: string | null; now: string }[];
   qa?: { id: number; asker: GazeteTeam; target: GazeteTeam; question: string; answer: string }[];
-  pitch?: { tag: string; name: string; value: string; cap?: boolean }[][];
+  pitch?: { tag: string; name: string; value: string; cap?: boolean; club?: string; pts?: number; pos?: string; owners?: GazeteTeam[] }[][];
   // Takımlar Mercek Altında: her takım için haftanın hap bilgileri
   lens?: {
     team: GazeteTeam;
@@ -2606,10 +2606,28 @@ function buildTeamOfWeekStory(data: GazeteData, W: WeekInfo[]): Story | null {
   if (!tow || tow.players.length < 11) return null;
   const cap = tow.players[0]; // sıralamada en iyi oyuncu = kaptan
   const total = tow.players.reduce((sum, p) => sum + p.points, 0);
+  // Oyuncuyu o hafta kadrosunda bulunduran takımlar (o haftaki puanı yüksek olan önce).
+  const ownersOf = (playerId: string): GazeteTeam[] => {
+    const out: { t: GazeteTeam; pts: number }[] = [];
+    for (const [u, byWeek] of data.picks) {
+      const t = data.teams.get(u);
+      if (t && byWeek.get(latest.id)?.playerIds.includes(playerId)) out.push({ t, pts: data.scores.get(u)?.get(latest.id) ?? 0 });
+    }
+    return out.sort((a, b) => b.pts - a.pts || a.t.name.localeCompare(b.t.name, "tr")).map((x) => x.t);
+  };
   const line = (pos: string) =>
     tow.players
       .filter((p) => p.position === pos)
-      .map((p) => ({ tag: `${p.position} · ${p.team}`, name: lastName(p.name), value: p.id === cap.id ? `${p.points} (K)` : String(p.points), cap: p.id === cap.id }));
+      .map((p) => ({
+        tag: `${p.position} · ${p.team}`,
+        name: lastName(p.name),
+        value: p.id === cap.id ? `${p.points} (K)` : String(p.points),
+        cap: p.id === cap.id,
+        club: p.team,
+        pts: p.points,
+        pos: p.position,
+        owners: ownersOf(p.id),
+      }));
   const clubs = new Set(tow.players.map((p) => p.team)).size;
   return {
     id: "teamofweek",
