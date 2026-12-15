@@ -6,7 +6,7 @@ import { useSession } from "@/lib/useSession";
 import { GAZETE_SCROLL, NOTIF_CHANGED, Notif, markSeen, useGazeteNotifications } from "@/lib/gazeteBildirim";
 import { AnnouncementModal } from "@/components/AnnouncementModal";
 
-const ICON: Record<Notif["kind"], string> = { challenge: "⚔️", question: "🎤", answer: "💬", approval: "🆕", announce: "📣" };
+const ICON: Record<Notif["kind"], string> = { challenge: "⚔️", duel: "🏁", question: "🎤", answer: "💬", approval: "🆕", announce: "📣" };
 
 function BellSvg() {
   return (
