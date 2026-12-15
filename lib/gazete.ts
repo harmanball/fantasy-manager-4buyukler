@@ -386,7 +386,8 @@ export interface Story {
   bigLabel?: string;
   after?: string;
   bars?: { label: string; pct: number }[];
-  rows?: { team: GazeteTeam; label: string; value: string }[];
+  rows?: { team: GazeteTeam; label: string; value: string; pts?: string }[];
+  rowTabs?: { key: string; label: string; rows: { team: GazeteTeam; label: string; value: string; pts?: string }[]; empty?: string }[]; // filtreli puan durumu
   peak?: { leader: GazeteTeam; second: GazeteTeam; gap: number }; // Zirvenin sahibi görseli
   duels?: { challenger: GazeteTeam; rival: GazeteTeam; cs: number; rs: number }[]; // meydan okuma afişleri
   formgroups?: { formation: string; teams: GazeteTeam[] }[]; // diziliş → takımlar
@@ -1956,12 +1957,12 @@ function buildPickStories(
 // ───────────────────────── Yeni düzen kartları ─────────────────────────
 
 // ───────── Haftalık sıralama yardımcıları (podyum haberleri, mercek, puan durumu) ─────────
-const ORD_IDI: Record<number, string> = {
-  1: "birinciydi", 2: "ikinciydi", 3: "üçüncüydü", 4: "dördüncüydü", 5: "beşinciydi",
-  6: "altıncıydı", 7: "yedinciydi", 8: "sekizinciydi", 9: "dokuzuncuydu", 10: "onuncuydu",
-};
+// Sıra sayısı + "idi" eki (ünlü uyumuna göre): 1.idi, 3.üydü, 6.ıydı, 9.uydu ...
 function ordIdi(n: number): string {
-  return ORD_IDI[n] ?? `${n}. sıradaydı`;
+  const d = n % 10;
+  const last = d === 0 ? (n % 100 === 10 || n % 100 === 30 ? "u" : n % 100 === 40 ? "ı" : "i") : ["", "i", "i", "ü", "ü", "i", "ı", "i", "i", "u"][d];
+  const suf = last === "i" ? "idi" : last === "ı" ? "ıydı" : last === "ü" ? "üydü" : "uydu";
+  return `${n}.${suf}`;
 }
 // Bir haftanın puan tablosu (haftalık puana göre, eşit puanlar aynı sırayı paylaşır).
 function weekTable(data: GazeteData, weekId: number): { u: string; pts: number; rank: number }[] {
@@ -2032,10 +2033,28 @@ function buildStandingsStory(data: GazeteData, W: WeekInfo[], seed: number): Sto
   const prevRanked = prevTotals ? rankedUsers(data, prevTotals) : [];
   const tot = (u: string) => totals.get(u) ?? 0;
 
-  const rows = ranked.map((u, i) => {
-    const gap = i === 0 ? 0 : tot(ranked[i - 1]) - tot(u);
-    return { team: T(u)!, label: `${i + 1}.`, value: i === 0 ? "Lider" : gap === 0 ? "berabere" : `−${gap}` };
-  });
+  const mkRows = (rk: string[], tt: Map<string, number>) =>
+    rk.map((u, i) => {
+      const gap = i === 0 ? 0 : (tt.get(rk[i - 1]) ?? 0) - (tt.get(u) ?? 0);
+      return {
+        team: T(u)!,
+        label: `${i + 1}.`,
+        pts: String(tt.get(u) ?? 0),
+        value: i === 0 ? "Lider" : gap === 0 ? "berabere" : `−${gap}`,
+      };
+    });
+  const rows = mkRows(ranked, totals);
+  const periodRows = (from: number, to: number) => {
+    const Wp = W.filter((w) => w.weekNumber >= from && w.weekNumber <= to);
+    if (Wp.length === 0) return [];
+    const tt = cumulativeTotals(data, Wp)[Wp.length - 1];
+    return mkRows(rankedUsers(data, tt), tt);
+  };
+  const rowTabs = [
+    { key: "season", label: "Genel sezon", rows },
+    { key: "half1", label: "1. yarı", rows: periodRows(1, 17), empty: "1. yarı için henüz puan yok." },
+    { key: "half2", label: "2. yarı", rows: periodRows(18, 34), empty: "2. yarı 18. haftada başlıyor." },
+  ];
 
   // Hafta numarasından türeyen sabit "rastgelelik": aynı sayıda hep aynı 3 takım, her hafta farklı.
   let s = (seed * 2654435761 + 12345) >>> 0;
@@ -2104,8 +2123,9 @@ function buildStandingsStory(data: GazeteData, W: WeekInfo[], seed: number): Sto
     id: "standings",
     kicker: "Puan durumu",
     headline: [{ text: "Genel sıralama: " }, { text: "basamak basamak fark", hot: true }],
-    deck: "Rakamlar, her takımın bir üstündeki takımla arasındaki puan farkını gösterir.",
+    deck: "Puan, takımın toplamıdır; fark ise bir üstündeki takımla arasındaki puan farkıdır.",
     rows,
+    rowTabs,
     feed,
     full: true,
   };
