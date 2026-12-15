@@ -145,6 +145,20 @@ export function Pitch({
             <span className="max-w-[66px] truncate text-[11px] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,.7)]">
               {slot.player ? slot.player.name.split(" ").pop() : positionLabel(slot.position)}
             </span>
+            {slot.player && lastWeekPoints?.[slot.player.id] !== undefined && (
+              <div className="h-[6px] w-[56px] overflow-hidden rounded-[3px] bg-white/15" aria-hidden="true">
+                <div
+                  className="h-full rounded-[3px]"
+                  style={{
+                    width: `${Math.max(4, Math.min(100, Math.round((Math.abs(lastWeekPoints[slot.player.id]) / 30) * 100)))}%`,
+                    background:
+                      lastWeekPoints[slot.player.id] < 0
+                        ? "#ff8a80"
+                        : `linear-gradient(90deg,#1b9e5a,${glowOf(lastWeekPoints[slot.player.id]).color})`,
+                  }}
+                />
+              </div>
+            )}
             {slot.player && (
               <span className="flex flex-col items-center gap-0.5">
                 {lastWeekPoints?.[slot.player.id] !== undefined && (
