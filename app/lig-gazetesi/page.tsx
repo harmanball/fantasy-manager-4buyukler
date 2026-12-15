@@ -1009,14 +1009,23 @@ export default function LigGazetesiPage() {
       <AppHeader />
       <main className="mx-auto max-w-3xl px-3 py-4 sm:px-6 sm:py-6">
         <div className="rounded-xl bg-[#f3ecd9] p-4 text-charcoal sm:p-6">
-          <div className="border-b-4 border-double border-charcoal pb-2 text-center">
-            <div className={`${mastheadFont.className} text-5xl leading-none tracking-[0.01em] sm:text-6xl`}>
-              Lig Gazetesi
-            </div>
-            <div className="mt-1 flex items-center justify-between text-[11px] text-charcoal/70">
-              <span>4 Büyükler Fantasy</span>
-              <span>{issue ? `Sayı: ${issue.weekNumber}` : ""}</span>
-              <span>{issue?.weekName ?? ""}</span>
+          <div className="mb-3 rounded-lg bg-[radial-gradient(circle_at_30%_20%,#f7f0db,#e8dcb8_70%,#d9c999)] p-3 shadow-[inset_0_0_40px_rgba(138,106,42,0.25)]">
+            <div className="relative border-2 border-charcoal px-2 pb-1.5 pt-3 text-center outline outline-1 outline-offset-[3px] outline-charcoal sm:px-4">
+              {issue && (
+                <span className="absolute right-1.5 top-1 rotate-12 rounded-[3px] border-2 border-[#b3261e] px-1.5 py-0.5 text-[10px] font-extrabold tracking-[0.1em] text-[#b3261e] opacity-85 sm:right-3 sm:top-2 sm:text-xs">
+                  SAYI {issue.weekNumber}
+                </span>
+              )}
+              <div
+                className={`${mastheadFont.className} text-5xl leading-none tracking-[0.01em] [text-shadow:1px_1px_0_rgba(26,26,26,0.13)] sm:text-6xl`}
+              >
+                Lig Gazetesi
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t border-charcoal pt-1 text-[11px] text-charcoal/80">
+                <span>4 Büyükler Fantasy</span>
+                <span>{issue ? `✦ Sayı: ${issue.weekNumber} ✦` : ""}</span>
+                <span>{issue?.weekName ?? ""}</span>
+              </div>
             </div>
           </div>
 
