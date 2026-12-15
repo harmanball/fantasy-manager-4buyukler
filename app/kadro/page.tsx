@@ -16,7 +16,8 @@ import { fetchPlayerPointsMap, fetchUserLastWeekPlayerPoints } from "@/lib/playe
 import { fetchGameweekResult, fetchUserWeeklySeries, WeeklyPoint } from "@/lib/gameweekResult";
 import { fetchMaxPossibleScore, fetchWeeklyMaxSeries } from "@/lib/maxScore";
 import { PerformanceChart } from "@/components/PerformanceChart";
-import { fetchUserOverallRank, fetchUserGameweekRank } from "@/lib/leaderboard";
+import { fetchUserOverallRank, fetchUserGameweekRank, fetchUserRankMovement } from "@/lib/leaderboard";
+import { RankStats } from "@/components/RankStats";
 import { useSession } from "@/lib/useSession";
 import { supabase } from "@/lib/supabase";
 import { AppHeader } from "@/components/AppHeader";
@@ -221,6 +222,13 @@ export default function KadroPage() {
         }
       });
   }, [session]);
+
+  // Sıra hareketi (bir önceki haftaya göre)
+  const [rankMove, setRankMove] = useState<{ overall: number | null; weekly: number | null }>({ overall: null, weekly: null });
+  useEffect(() => {
+    if (!session || !lastWeekGameweekId) return;
+    fetchUserRankMovement(session.user.id, lastWeekGameweekId).then(setRankMove).catch(() => {});
+  }, [session, lastWeekGameweekId]);
 
   // Bu haftaki lig sıralaman
   useEffect(() => {
@@ -513,38 +521,15 @@ export default function KadroPage() {
       )}
 
       {(overallRank !== null || lastWeekTotal !== null) && (
-        <div className="flex flex-col divide-y divide-gold/25 rounded-lg border border-gold/40 bg-gold/10 px-4 py-1">
-          <div className="flex items-center justify-between py-2 text-sm">
-            <span className="text-foreground/60">Genel Lig Sıralaman:</span>
-            <span className="font-display font-semibold text-charcoal">
-              {overallRank !== null ? `#${overallRank}` : "—"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between py-2 text-sm">
-            <span className="text-foreground/60">Bu Haftaki Lig Sıralaman:</span>
-            <span className="font-display font-semibold text-charcoal">
-              {weeklyRank !== null ? `#${weeklyRank}` : "—"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between py-2 text-sm">
-            <span className="text-foreground/60">Genel Toplam Puanın:</span>
-            <span className="font-display font-semibold text-charcoal">
-              {overallTotal ?? "—"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between py-2 text-sm">
-            <span className="text-foreground/60">Bu Haftaki Toplam Puanın:</span>
-            <span className="font-display font-semibold text-charcoal">
-              {lastWeekTotal ?? "—"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between py-2 text-sm">
-            <span className="text-foreground/60">Bu Hafta Alınabilecek En Yüksek Puan:</span>
-            <span className="font-display font-semibold text-charcoal">
-              {weekMaxScore ?? "—"}
-            </span>
-          </div>
-        </div>
+        <RankStats
+          overallRank={overallRank}
+          weeklyRank={weeklyRank}
+          overallTotal={overallTotal}
+          weekTotal={lastWeekTotal}
+          weekMax={weekMaxScore}
+          overallDelta={rankMove.overall}
+          weeklyDelta={rankMove.weekly}
+        />
       )}
 
       {weeklySeries.length >= 2 && <PerformanceChart data={weeklySeries} maxByWeek={maxByWeek} userId={session?.user.id} />}
@@ -676,8 +661,9 @@ export default function KadroPage() {
       <FormationPicker value={formation} onChange={showEditor ? changeFormation : () => {}} />
 
       {lastWeekName && (
-        <p className="text-center text-[11px] text-foreground/50">
-          Oyuncu rozetlerindeki puanlar son hafta ({lastWeekName}) sonuçlarını gösterir
+        <p className="flex items-center justify-center gap-2 rounded-lg border-2 border-gold bg-gold/15 px-3 py-2 text-center text-[13px] font-bold leading-snug text-charcoal">
+          <span aria-hidden="true">ℹ️</span>
+          <span>Oyuncu rozetlerindeki puanlar son hafta ({lastWeekName}) sonuçlarını gösterir.</span>
         </p>
       )}
 
