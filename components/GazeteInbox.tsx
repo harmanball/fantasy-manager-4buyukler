@@ -2,7 +2,7 @@
 
 import { GAZETE_SCROLL, Notif, markSeen, useGazeteNotifications } from "@/lib/gazeteBildirim";
 
-const ICON: Record<Notif["kind"], string> = { challenge: "⚔️", question: "🎤", answer: "💬", approval: "🆕", announce: "📣" };
+const ICON: Record<Notif["kind"], string> = { challenge: "⚔️", duel: "🏁", question: "🎤", answer: "💬", approval: "🆕", announce: "📣" };
 
 // Gazete sayfasının üstünde "Sana özel" kutusu: okunmamışlar + cevap bekleyen sorular.
 export function GazeteInbox({ meId }: { meId: string }) {
