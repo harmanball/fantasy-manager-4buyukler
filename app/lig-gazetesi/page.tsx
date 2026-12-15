@@ -12,6 +12,7 @@ import { GazeteArena } from "@/components/GazeteArena";
 import { LeaderPeak } from "@/components/LeaderPeak";
 import { GazeteInbox } from "@/components/GazeteInbox";
 import { TdStatement } from "@/components/TdStatement";
+import { ShareMenu, ShareInfo } from "@/components/ShareMenu";
 import { supabase } from "@/lib/supabase";
 import { GAZETE_SCROLL } from "@/lib/gazeteBildirim";
 import { Pirata_One } from "next/font/google";
@@ -149,6 +150,12 @@ function StandingsTable({ tabs, meId }: { tabs: NonNullable<Story["rowTabs"]>; m
   );
 }
 
+// Paylaşım için manşetin düz metni (vurgulu kısımlar *...* içinde).
+function shareInfoOf(story: Story, weekNumber: number): ShareInfo {
+  const headline = story.headline.map((p) => (p.hot ? `*${p.text}*` : p.text)).join("") || story.kicker;
+  return { storyId: story.id, weekNumber, kicker: story.kicker, headline, deck: story.deck };
+}
+
 function StoryCard({
   story,
   meId,
@@ -157,6 +164,7 @@ function StoryCard({
   nameOf,
   canEdit,
   onSaveStatement,
+  weekNumber,
 }: {
   story: Story;
   meId?: string;
@@ -165,6 +173,7 @@ function StoryCard({
   nameOf: (userId: string) => string;
   canEdit?: boolean;
   onSaveStatement?: (st: NonNullable<Story["statement"]>, userId: string, text: string) => Promise<string | null>;
+  weekNumber?: number;
 }) {
   const t = story.team;
   const body = (
@@ -780,6 +789,11 @@ function StoryCard({
       </div>
       {/* Basın toplantısında tepki, her soru-cevabın altında verilir */}
       {!story.qa && !story.slogans && <ReactionBar storyId={story.id} state={reactions} canReact={!!meId} onReact={onReact} nameOf={nameOf} />}
+      {weekNumber ? (
+        <div className="mt-1 flex justify-end">
+          <ShareMenu info={shareInfoOf(story, weekNumber)} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -807,7 +821,7 @@ function readableOn(hex: string): string {
 }
 
 // Takımlar Mercek Altında: her takım için haftanın hap bilgileri (kart görünümü).
-function LensCards({ story }: { story: Story }) {
+function LensCards({ story, weekNumber }: { story: Story; weekNumber?: number }) {
   const ICON = { warn: "⚠️", good: "✅", info: "🔎" } as const;
   const TONE = { warn: "font-bold text-red-800", good: "font-bold text-green-800", info: "text-charcoal" } as const;
   return (
@@ -841,6 +855,11 @@ function LensCards({ story }: { story: Story }) {
           </div>
         );
       })}
+      {weekNumber ? (
+        <div className="flex justify-end sm:col-span-2">
+          <ShareMenu info={shareInfoOf(story, weekNumber)} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -880,7 +899,12 @@ export default function LigGazetesiPage() {
   useEffect(() => {
     loadGazeteData().then((d) => {
       setData(d);
-      if (d.weeks.length > 0) setSelected(d.weeks[d.weeks.length - 1].weekNumber);
+      if (d.weeks.length > 0) {
+        // Paylaşılan bağlantıdan (?w=<sayı>) geldiyse o sayıyı aç
+        const w = Number(new URLSearchParams(window.location.search).get("w"));
+        const found = d.weeks.find((x) => x.weekNumber === w);
+        setSelected(found ? found.weekNumber : d.weeks[d.weeks.length - 1].weekNumber);
+      }
     });
   }, []);
 
@@ -1076,6 +1100,9 @@ export default function LigGazetesiPage() {
                 </div>
               )}
               <ReactionBar storyId={issue.hero.id} state={reactions} canReact={!!meId} onReact={handleReact} nameOf={nameOf} />
+              <div className="mt-1 flex justify-end">
+                <ShareMenu info={shareInfoOf(issue.hero, issue.weekNumber)} />
+              </div>
             </div>
           )}
 
@@ -1107,9 +1134,9 @@ export default function LigGazetesiPage() {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {sec.stories.map((s) =>
                     s.lens ? (
-                      <LensCards key={s.id} story={s} />
+                      <LensCards key={s.id} story={s} weekNumber={issue?.weekNumber} />
                     ) : (
-                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} canEdit={isLatest} onSaveStatement={saveStatement} />
+                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} canEdit={isLatest} onSaveStatement={saveStatement} weekNumber={issue?.weekNumber} />
                     )
                   )}
                 </div>
@@ -1125,7 +1152,7 @@ export default function LigGazetesiPage() {
                 challengeStories.length > 0 ? (
                   <div className="mb-3 grid grid-cols-1 gap-3">
                     {challengeStories.map((s) => (
-                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} canEdit={isLatest} onSaveStatement={saveStatement} />
+                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} canEdit={isLatest} onSaveStatement={saveStatement} weekNumber={issue?.weekNumber} />
                     ))}
                   </div>
                 ) : undefined
@@ -1134,7 +1161,7 @@ export default function LigGazetesiPage() {
                 pressStories.length > 0 ? (
                   <div className="mb-3 grid grid-cols-1 gap-3">
                     {pressStories.map((s) => (
-                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} canEdit={isLatest} onSaveStatement={saveStatement} />
+                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} canEdit={isLatest} onSaveStatement={saveStatement} weekNumber={issue?.weekNumber} />
                     ))}
                   </div>
                 ) : undefined
