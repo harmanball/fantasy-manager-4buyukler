@@ -13,12 +13,11 @@ import { TeamEmblem } from "./TeamEmblem";
 import { DEFAULT_EMBLEM, EmblemId } from "@/lib/emblems";
 import { NotificationBell } from "./NotificationBell";
 
-// Puanlarım ve Lig Sıralaması hem üst barda hem hamburger menüsünde yer alır.
+// Lig Sıralaması ve Kupa Müzesi hem üst barda hem hamburger menüsünde yer alır.
 const NAV_ITEMS: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Ana sayfa", icon: "home" },
   { href: "/nasil-oynanir", label: "Nasıl Oynanır?", icon: "info" },
   { href: "/kadro", label: "Kadro", icon: "shirt" },
-  { href: "/puanlarim", label: "Puanlarım", icon: "chart" },
   { href: "/siralama", label: "Lig Sıralaması", icon: "trophy" },
   { href: "/lig-gazetesi", label: "Lig Gazetesi", icon: "trophy" },
   { href: "/kupa-muzesi", label: "Kupa Müzesi", icon: "trophy" },
@@ -316,11 +315,11 @@ export function AppHeader() {
           />
         ))}
         <Link
-          href="/puanlarim"
+          href="/kupa-muzesi"
           className="relative whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold border-b-[3px] active:translate-y-[2px] active:border-b-[1px]"
           style={{ color: readableInk(stripColors.c1, stripColors.c2), borderBottomColor: stripColors.c2 }}
         >
-          Puanlarım
+          Kupa Müzesi
         </Link>
         <Link
           href="/siralama"
