@@ -65,6 +65,9 @@ interface WeeklyHighlights {
     emblem: EmblemId;
     team_color1: string;
     team_color2: string;
+    weekPoints: number;
+    gap: number; // ikinciyle puan farkı
+    captain: string | null; // o haftanın kaptanı
   } | null;
   playerOfWeek: {
     id: string;
@@ -72,6 +75,8 @@ interface WeeklyHighlights {
     team: TeamCode | null;
     position: string;
     points: number;
+    // Oyuncuyu o hafta kadrosunda tutan takımlar (haftalık puanı yüksek olan önce)
+    owners: { user_id: string; name: string; emblem: EmblemId; color1: string; color2: string }[];
   } | null;
 }
 
@@ -132,13 +137,53 @@ export default function SiralamaPage() {
     if (!lastWeek) return { weekId: 0, teamOfWeek: null, playerOfWeek: null };
 
     const weekRows = await fetchGameweekLeaderboard(lastWeek.id);
-    const teamOfWeek = weekRows.length > 0 ? weekRows[0] : null;
+    const first = weekRows.length > 0 ? weekRows[0] : null;
+    let captain: string | null = null;
+    if (first) {
+      const { data: cp } = await supabase
+        .from("user_picks")
+        .select("players(name)")
+        .eq("user_id", first.user_id)
+        .eq("gameweek_id", lastWeek.id)
+        .eq("is_captain", true)
+        .limit(1)
+        .maybeSingle();
+      const rel = cp?.players as unknown as { name: string } | { name: string }[] | null | undefined;
+      captain = (Array.isArray(rel) ? rel[0]?.name : rel?.name) ?? null;
+    }
+    const teamOfWeek = first
+      ? {
+          ...first,
+          weekPoints: first.total_points,
+          gap: weekRows.length > 1 ? first.total_points - weekRows[1].total_points : 0,
+          captain,
+        }
+      : null;
 
     // Haftanın Futbolcusu = Haftanın Takımı'ndaki en iyi oyuncu (aynı
     // eşitlik kuralları: puan > reyting > MVP > gol > asist > dakika > galibiyet).
     const top = await fetchWeekTopPlayer(lastWeek.id);
+    let owners: NonNullable<WeeklyHighlights["playerOfWeek"]>["owners"] = [];
+    if (top) {
+      const { data: picks } = await supabase
+        .from("user_picks")
+        .select("user_id")
+        .eq("gameweek_id", lastWeek.id)
+        .eq("player_id", top.id)
+        .range(0, 999);
+      const ids = new Set((picks ?? []).map((r) => r.user_id as string));
+      owners = weekRows
+        .filter((r) => ids.has(r.user_id))
+        .map((r) => ({
+          user_id: r.user_id,
+          name: r.squad_name || r.username,
+          emblem: r.emblem,
+          color1: r.team_color1,
+          color2: r.team_color2,
+        }));
+    }
     const playerOfWeek: WeeklyHighlights["playerOfWeek"] = top
-      ? { id: top.id, name: top.name, team: top.team, position: top.position, points: top.points }
+      ? { id: top.id, name: top.name, team: top.team, position: top.position, points: top.points, owners }
       : null;
 
     return { weekId: lastWeek.id, teamOfWeek, playerOfWeek };
@@ -262,62 +307,116 @@ export default function SiralamaPage() {
         <PageHeader icon="trophy" title="Lig Sıralaması" />
 
       {highlights && (highlights.teamOfWeek || highlights.playerOfWeek) && (
-        <div className="grid grid-cols-2 gap-0 rounded-2xl bg-pitch p-5">
-          <div className="flex flex-col items-center gap-2 px-2 text-center">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-gold">
-              Haftanın Takımı
-            </p>
-            {highlights.teamOfWeek ? (
-              <Link
-                href={
-                  session?.user.id === highlights.teamOfWeek.user_id
-                    ? "/kadro"
-                    : `/takim/${highlights.teamOfWeek.user_id}`
-                }
-                className="flex flex-col items-center gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-ivory/10 active:bg-ivory/15"
-              >
+        <div className="grid grid-cols-2 gap-2.5">
+          <style>{`
+            .hv-card{position:relative;overflow:hidden;background:linear-gradient(135deg,#fff4bf,#e0b84a 35%,#fff0a8 55%,#c99a2b 80%,#fff4bf)}
+            .hv-card::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.5) 45%,transparent 60%);transform:translateX(-120%);animation:hvshine 3.6s infinite}
+            @keyframes hvshine{60%,100%{transform:translateX(120%)}}
+            @media (prefers-reduced-motion:reduce){.hv-card::after{animation:none;display:none}}
+          `}</style>
+
+          {/* Haftanın Takımı */}
+          {highlights.teamOfWeek ? (
+            <Link
+              href={
+                session?.user.id === highlights.teamOfWeek.user_id
+                  ? "/kadro"
+                  : `/takim/${highlights.teamOfWeek.user_id}`
+              }
+              className="hv-card flex flex-col rounded-2xl px-2 pb-3 text-center text-[#2b1d00] shadow-[0_6px_16px_rgba(0,0,0,.25)]"
+            >
+              <span className="-mx-2 mb-2 bg-[#7a1e1e] py-1.5 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#ffe9a6]">
+                Haftanın Takımı
+              </span>
+              <span className="relative mx-auto flex h-[84px] w-[84px] items-center justify-center rounded-full border-4 border-[#8d6a1c] bg-[radial-gradient(circle,#fff,#f2e3a6)]">
                 <TeamEmblem
                   emblem={highlights.teamOfWeek.emblem}
                   color1={highlights.teamOfWeek.team_color1}
                   color2={highlights.teamOfWeek.team_color2}
-                  size={52}
+                  size={58}
                 />
-                <p className="text-sm font-medium text-ivory">
-                  {highlights.teamOfWeek.squad_name || highlights.teamOfWeek.username}
-                </p>
-              </Link>
-            ) : (
-              <p className="text-xs text-ivory/50">—</p>
-            )}
-          </div>
-
-          <div className="flex flex-col items-center gap-2 border-l border-ivory/15 px-2 text-center">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-gold">
-              Haftanın Futbolcusu
-            </p>
-            {highlights.playerOfWeek ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const p = highlights.playerOfWeek!;
-                  if (!p.team) return;
-                  setModalPlayer({ id: p.id, name: p.name, team: p.team, position: p.position });
-                }}
-                className="flex flex-col items-center gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-ivory/10 active:bg-ivory/15"
-              >
-                {highlights.playerOfWeek.team ? (
-                  <JerseyIcon team={highlights.playerOfWeek.team} size={52} />
-                ) : (
-                  <div className="h-[52px] w-[52px]" />
+              </span>
+              <p className="mt-2 truncate font-serif text-[16px] font-black">
+                {highlights.teamOfWeek.squad_name || highlights.teamOfWeek.username}
+              </p>
+              <div className="relative mx-1 mt-1.5 text-left text-[10.5px]">
+                <div className="flex justify-between border-t border-[#2b1d00]/25 py-[3px]">
+                  <span>Haftalık puan</span>
+                  <b className="tabular-nums">{highlights.teamOfWeek.weekPoints}</b>
+                </div>
+                {highlights.teamOfWeek.gap > 0 && (
+                  <div className="flex justify-between border-t border-[#2b1d00]/25 py-[3px]">
+                    <span>İkinciyle fark</span>
+                    <b className="tabular-nums">+{highlights.teamOfWeek.gap}</b>
+                  </div>
                 )}
-                <p className="text-sm font-medium text-ivory">
-                  {highlights.playerOfWeek.name}
-                </p>
-              </button>
-            ) : (
-              <p className="text-xs text-ivory/50">—</p>
-            )}
-          </div>
+                {highlights.teamOfWeek.captain && (
+                  <div className="flex justify-between gap-2 border-t border-[#2b1d00]/25 py-[3px]">
+                    <span>Kaptan</span>
+                    <b className="truncate">{highlights.teamOfWeek.captain}</b>
+                  </div>
+                )}
+              </div>
+              <p className="mt-1.5 text-[9px] font-bold">🏆 Haftanın en çok puan alan takımı</p>
+            </Link>
+          ) : (
+            <div className="rounded-2xl bg-pitch p-4 text-center text-xs text-ivory/50">—</div>
+          )}
+
+          {/* Haftanın Futbolcusu */}
+          {highlights.playerOfWeek ? (
+            <button
+              type="button"
+              onClick={() => {
+                const p = highlights.playerOfWeek!;
+                if (!p.team) return;
+                setModalPlayer({ id: p.id, name: p.name, team: p.team, position: p.position });
+              }}
+              className="hv-card flex flex-col rounded-2xl px-2 pb-3 text-center text-[#2b1d00] shadow-[0_6px_16px_rgba(0,0,0,.25)]"
+            >
+              <span className="-mx-2 mb-2 bg-[#7a1e1e] py-1.5 text-[10px] font-extrabold uppercase tracking-[.12em] text-[#ffe9a6]">
+                Haftanın Futbolcusu
+              </span>
+              <span className="relative mx-auto flex h-[84px] w-[84px] items-center justify-center rounded-full border-4 border-[#8d6a1c] bg-[radial-gradient(circle,#fff,#f2e3a6)]">
+                {highlights.playerOfWeek.team ? (
+                  <JerseyIcon team={highlights.playerOfWeek.team} size={50} />
+                ) : null}
+              </span>
+              <p className="mt-2 truncate font-serif text-[16px] font-black">{highlights.playerOfWeek.name}</p>
+              <div className="relative mx-1 mt-1.5 text-left text-[10.5px]">
+                <div className="flex justify-between border-t border-[#2b1d00]/25 py-[3px]">
+                  <span>Puan</span>
+                  <b className="tabular-nums">{highlights.playerOfWeek.points}</b>
+                </div>
+                <div className="flex justify-between border-t border-[#2b1d00]/25 py-[3px]">
+                  <span>Kulüp</span>
+                  <b>
+                    {highlights.playerOfWeek.team ?? "?"} · {highlights.playerOfWeek.position}
+                  </b>
+                </div>
+                <div className="flex justify-between border-t border-[#2b1d00]/25 py-[3px]">
+                  <span>Sahip takım</span>
+                  <b className="tabular-nums">{highlights.playerOfWeek.owners.length}</b>
+                </div>
+              </div>
+              <div
+                className="relative mt-1 flex min-h-[22px] items-center justify-center border-t border-[#2b1d00]/25 pt-1.5"
+                title={highlights.playerOfWeek.owners.map((o) => o.name).join(", ")}
+              >
+                {highlights.playerOfWeek.owners.slice(0, 4).map((o, i) => (
+                  <span key={o.user_id} className={`rounded-full bg-white/80 ${i > 0 ? "-ml-1.5" : ""}`}>
+                    <TeamEmblem emblem={o.emblem} color1={o.color1} color2={o.color2} size={19} />
+                  </span>
+                ))}
+                {highlights.playerOfWeek.owners.length > 4 && (
+                  <span className="ml-1 text-[10px] font-bold">+{highlights.playerOfWeek.owners.length - 4}</span>
+                )}
+                {highlights.playerOfWeek.owners.length === 0 && <span className="text-[10px] opacity-60">Kimsenin kadrosunda yoktu</span>}
+              </div>
+            </button>
+          ) : (
+            <div className="rounded-2xl bg-pitch p-4 text-center text-xs text-ivory/50">—</div>
+          )}
         </div>
       )}
 
