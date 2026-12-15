@@ -406,6 +406,7 @@ export interface Story {
     matches: { name: string; short: string; result: string }[];
     rows: { team: GazeteTeam; cells: { text: string; pts?: number }[]; total: number }[];
   };
+  coupon?: { team: GazeteTeam; points: number; exact: number; weekNumber: number; rows: { match: string; pred: string; result: string; pts: number; exact: boolean }[] }; // kahinin haftalık kuponu
   feed?: { tag: string; parts: Part[] }[]; // parts içinde hot=true → kalın yazılacak isim
   seasonBoard?: { team: GazeteTeam; points: number; pct: number }[];
   slogans?: { team: GazeteTeam; old: string | null; now: string }[];
@@ -2570,13 +2571,23 @@ function buildPredFeed(data: GazeteData, W: WeekInfo[], weekId: number): Story |
     .sort((a, b) => b[1].pts - a[1].pts || b[1].scored - a[1].scored || b[1].exact - a[1].exact);
   const lead = board[0]?.[1].pts ?? 0;
 
+  const couponRows = perMatch
+    .map((m) => {
+      const x = m.list.find((y) => y.u === best.userId);
+      return x ? { match: m.name, pred: m.fmt(x.tg, x.og), result: m.result, pts: x.pts, exact: x.exact } : null;
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null);
+  const weekNumber = W.find((w) => w.id === weekId)?.weekNumber ?? 0;
+
   return {
     id: "predfeed",
     kicker: "En başarılılar",
     headline: [{ text: bt.name, hot: true }, { text: " haftanın kahini" }],
-    deck: `${best.points} puan · ${best.exact} tam skor${
-      tied.length > 0 ? ` · ${tied.map((x) => T(x.userId)!.name).slice(0, 3).join(", ")} ile aynı puanda (eşitlikte tam skor sayısı belirler)` : ""
-    }`,
+    deck:
+      tied.length > 0
+        ? `${tied.map((x) => T(x.userId)!.name).slice(0, 3).join(", ")} ile aynı puanda (eşitlikte tam skor sayısı belirler)`
+        : undefined,
+    coupon: { team: bt, points: best.points, exact: best.exact, weekNumber, rows: couponRows },
     feed: feed.slice(0, 5),
     seasonBoard: board.map(([u, v]) => ({ team: T(u)!, points: v.pts, pct: lead > 0 ? Math.round((v.pts / lead) * 100) : 0 })),
     full: true,
@@ -3292,7 +3303,7 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
     ["Kadro Köşesi", ["weekstar", "teamofweek", "transferweek", "crowd", "motm", "gentle", "picksolo", "picktwins"]],
     ["Takımlar Mercek Altında", ["lens"]],
     ["Diziliş Servisi", ["formloyal", "formweek", "formmatrix"]],
-    [predFallback ? `Tahmin Köşesi · ${predLatest.weekNumber}. hafta` : "Tahmin Köşesi", ["predresults", "predfeed"]],
+    [predFallback ? `Tahmin Köşesi · ${predLatest.weekNumber}. hafta` : "Tahmin Köşesi", ["predfeed", "predresults"]],
     ["Meydan Okuma", ["challengeresults"]],
     ["Tribün Sloganları", ["slogans"]],
     ["Sezon Rekorları", ["records", "playerrecords"]],
