@@ -53,8 +53,8 @@ function Spark({ a, b }: { a: number[]; b: number[] }) {
 function Row({ k, v }: { k: string; v: string }) {
   return (
     <div className="flex justify-between gap-2 border-t border-[#2b1d00]/30 py-[3px] text-[11px] first:border-t-0">
-      <span>{k}</span>
-      <b className="tabular-nums">{v}</b>
+      <span className="min-w-0 truncate">{k}</span>
+      <b className="shrink-0 tabular-nums">{v}</b>
     </div>
   );
 }
@@ -84,11 +84,14 @@ function GoldCard({ t, c }: { t: Trophy; c: ChampionStats }) {
           </Link>
           <div className="mt-1">
             <Row k="Toplam puan" v={nf(c.total)} />
-            <Row k="İkinciyle fark" v={c.gap > 0 ? `+${nf(c.gap)}` : "—"} />
+            {c.second && <Row k={`2. ${c.second.name}`} v={`+${nf(c.second.gap)} puan`} />}
+            {c.third && <Row k={`3. ${c.third.name}`} v={`+${nf(c.third.gap)} puan`} />}
             <Row k="Lider kaldığı hafta" v={String(c.weeksLeader)} />
             <Row k="En iyi hafta" v={`${nf(c.bestWeek)} · ${c.bestWeekNo}. hf`} />
             <Row k="Haftalık birincilik" v={String(c.weeklyWins)} />
             <Row k="Hafta ortalaması" v={String(c.avg).replace(".", ",")} />
+            {c.playerCount !== null && <Row k="Kullandığı farklı oyuncu" v={String(c.playerCount)} />}
+            {c.captainCount !== null && <Row k="Kullandığı farklı kaptan" v={String(c.captainCount)} />}
           </div>
         </div>
       </div>
