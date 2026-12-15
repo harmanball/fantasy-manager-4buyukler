@@ -141,16 +141,9 @@ export function Pitch({
                 />
                 <JerseyIcon team={slot.player.team} size={36} />
                 {slot.player.id === captainId && (
-                  <svg
-                    viewBox="0 0 24 24"
-                    aria-label="Kaptan"
-                    className="absolute -right-4 -top-2 z-10 h-[25px] w-[38px] rotate-12 drop-shadow-[0_1px_2px_rgba(0,0,0,.65)]"
-                  >
-                    <rect x="2" y="7" width="20" height="10" rx="2" fill="#e53935" stroke="#7a0d0a" strokeWidth="1.6" />
-                    <text x="12" y="15" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="900" fontSize="9" fill="#fff">
-                      C
-                    </text>
-                  </svg>
+                  <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#A927F5] text-[11px] font-bold text-white shadow">
+                    C
+                  </span>
                 )}
               </div>
             ) : (
