@@ -36,6 +36,7 @@ import { dedupeFixtures, fetchUserPredictions } from "@/lib/predictions";
 import { UpdateNotesModal } from "@/components/UpdateNotesModal";
 import { TeamEmblem } from "@/components/TeamEmblem";
 import { GazeteBanner } from "@/components/GazeteBanner";
+import { TakimVitrin } from "@/components/TakimVitrin";
 import { PuanlarimSection } from "@/components/PuanlarimSection";
 import { EmblemId, DEFAULT_EMBLEM, DEFAULT_COLOR1, DEFAULT_COLOR2 } from "@/lib/emblems";
 
@@ -466,7 +467,7 @@ export default function KadroPage() {
             <TeamEmblem emblem={emblem} color1={teamColor1} color2={teamColor2} size={56} />
           </button>
           <h2 className="text-center font-display text-2xl font-bold text-charcoal sm:text-3xl">
-            {squadName} Takım Kadro
+            {squadName}
           </h2>
           {editingSlogan ? (
             <div className="flex w-full max-w-sm flex-col items-center gap-1.5">
@@ -520,6 +521,8 @@ export default function KadroPage() {
           )}
         </div>
       )}
+
+      {session && <TakimVitrin userId={session.user.id} />}
 
       {(overallRank !== null || lastWeekTotal !== null) && (
         <RankStats
