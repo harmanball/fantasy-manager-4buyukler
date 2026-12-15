@@ -5,10 +5,10 @@ import { supabase } from "./supabase";
 import { ADMIN_EMAILS } from "./adminConfig";
 import { fetchAnnouncementsForBell } from "./duyuru";
 
-// Lig Gazetesi bildirimleri: meydan okuma, basın toplantısı sorusu ve cevap.
+// Lig Gazetesi bildirimleri: meydan okuma (ve düello sonucu), basın toplantısı sorusu ve cevap.
 // Ayrı bildirim tablosu yok; mevcut tablolardan hesaplanır, sadece "gördü" bilgisi tutulur.
 
-export type NotifKind = "challenge" | "question" | "answer" | "approval" | "announce";
+export type NotifKind = "challenge" | "duel" | "question" | "answer" | "approval" | "announce";
 export type NotifTarget = "arena-meydan" | "arena-basin" | "admin-onay" | "duyuru";
 
 export interface Notif {
@@ -109,6 +109,66 @@ export async function fetchNotifications(meId: string): Promise<Notif[]> {
       target: "arena-basin",
     })),
   ];
+  // Düello sonuçları: kapanmış son 2 haftada benim dahil olduğum meydan okumalar.
+  try {
+    const { data: fin } = await supabase
+      .from("gameweeks")
+      .select("id, week_number")
+      .eq("status", "finished")
+      .order("week_number", { ascending: false })
+      .limit(2);
+    const finRows = (fin ?? []) as { id: number; week_number: number }[];
+    if (finRows.length > 0) {
+      const gwIds = finRows.map((g) => g.id);
+      const { data: duels } = await supabase
+        .from("gazete_challenges")
+        .select("id, challenger_id, rival_id, gameweek_id, created_at")
+        .in("gameweek_id", gwIds)
+        .or(`challenger_id.eq.${meId},rival_id.eq.${meId}`);
+      const dRows = (duels ?? []) as { id: number; challenger_id: string; rival_id: string; gameweek_id: number; created_at: string }[];
+      if (dRows.length > 0) {
+        const uids = [...new Set(dRows.flatMap((d) => [d.challenger_id, d.rival_id]))];
+        const [{ data: sc }, { data: pr }] = await Promise.all([
+          supabase.from("user_gameweek_scores").select("user_id, gameweek_id, points").in("gameweek_id", gwIds).in("user_id", uids),
+          supabase.from("profiles").select("id, squad_name, username").in("id", uids),
+        ]);
+        const pts = new Map<string, number>();
+        for (const r of (sc ?? []) as { user_id: string; gameweek_id: number; points: number }[]) pts.set(`${r.user_id}:${r.gameweek_id}`, r.points);
+        const dn = new Map<string, string>();
+        for (const p of (pr ?? []) as { id: string; squad_name: string | null; username: string | null }[]) dn.set(p.id, p.squad_name || p.username || "Bir takım");
+        const wkNo = new Map(finRows.map((g) => [g.id, g.week_number]));
+        const latestFin = Math.max(...finRows.map((g) => g.week_number));
+        for (const d of dRows) {
+          const oppId = d.challenger_id === meId ? d.rival_id : d.challenger_id;
+          const ms = pts.get(`${meId}:${d.gameweek_id}`);
+          const os = pts.get(`${oppId}:${d.gameweek_id}`);
+          if (ms === undefined || os === undefined) continue;
+          const wn = wkNo.get(d.gameweek_id) ?? 0;
+          const opp = dn.get(oppId) ?? "Bir takım";
+          const pre = wn === latestFin ? "Bu haftaki" : `${wn}. haftadaki`;
+          const title =
+            ms === os
+              ? `${pre} düelloda ${opp} ile berabere kaldın`
+              : ms > os
+                ? `${pre} düelloda ${opp} karşısında kazandın`
+                : `${pre} düelloda ${opp} karşısında kaybettin`;
+          out.push({
+            key: `duel:${d.id}`,
+            kind: "duel",
+            refId: d.id,
+            title,
+            sub: `Meydan okuma sonucu · sen ${ms} – ${os} ${opp}`,
+            at: d.created_at,
+            unread: !seenSet.has(`duel:${d.id}`),
+            pending: false,
+            target: "arena-meydan",
+          });
+        }
+      }
+    }
+  } catch {
+    /* sessizce atla */
+  }
   // Yönetici için: onay bekleyen yeni üyeler (onaylanana ya da reddedilene kadar zilde kalır).
   try {
     const { data: sess } = await supabase.auth.getSession();
