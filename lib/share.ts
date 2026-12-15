@@ -26,7 +26,13 @@ export function shareText(text: string) {
   }
 }
 
+// Paylaşılan bağlantılarda her zaman resmi alan adı kullanılır
+// (site vercel.app üzerinden açılmış olsa bile). Yerelde (localhost) geliştirme adresi kalır.
+export const SITE_URL = "https://dortbuyukler.harmanball.com";
+
 export function getSiteUrl(): string {
-  if (typeof window !== "undefined") return window.location.origin;
-  return "";
+  if (typeof window !== "undefined" && window.location.hostname.includes("localhost")) {
+    return window.location.origin;
+  }
+  return SITE_URL;
 }
