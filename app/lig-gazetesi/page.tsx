@@ -326,6 +326,49 @@ function StoryCard({
           </div>
         );
       })()}
+      {story.coupon && (
+        <div className="rounded-xl bg-[#2a1050] p-3">
+          <div className="relative rounded-[10px] bg-[#fffaf0] px-3 py-2.5 text-[#2a1a00] shadow-[0_6px_16px_rgba(0,0,0,.35)]">
+            <span className="absolute -left-2 top-[62%] h-4 w-4 rounded-full bg-[#2a1050]" />
+            <span className="absolute -right-2 top-[62%] h-4 w-4 rounded-full bg-[#2a1050]" />
+            <div className="flex items-center gap-2 border-b-2 border-dashed border-[#cdb98a] pb-2">
+              <TeamEmblem emblem={story.coupon.team.emblem} color1={story.coupon.team.color1} color2={story.coupon.team.color2} size={34} />
+              <div>
+                <b className="font-serif text-[15px] font-black">{story.coupon.team.name}</b>
+                <small className="block text-[9.5px] tracking-wider text-[#7a6a3a]">
+                  {story.coupon.weekNumber}. HAFTA · KAHİNİN KUPONU
+                </small>
+              </div>
+            </div>
+            {story.coupon.rows.map((r, i) => (
+              <div key={i} className="grid grid-cols-[1fr_auto_auto] items-center gap-1.5 border-b border-dotted border-[#d8c9a0] py-[5px] text-[11.5px]">
+                <span className="truncate">{r.match}</span>
+                <span className="whitespace-nowrap font-serif text-xs font-extrabold">
+                  <s className="mr-1 font-normal text-[#a09070]">{r.pred}</s>
+                  {r.result}
+                </span>
+                <span
+                  className={`min-w-[34px] rounded-[9px] px-1.5 py-px text-center text-[11px] font-extrabold ${
+                    r.exact ? "bg-green-700 text-white" : "bg-[#eadfc0]"
+                  }`}
+                >
+                  {r.exact ? "🎯 " : "+"}
+                  {r.pts}
+                </span>
+              </div>
+            ))}
+            <div className="flex items-center justify-between pt-2 font-extrabold">
+              <span>TOPLAM</span>
+              {story.coupon.exact > 0 && (
+                <span className="-rotate-[8deg] rounded border-2 border-green-700 px-1.5 text-[10px] font-black tracking-wider text-green-700">
+                  {story.coupon.exact} TAM SKOR
+                </span>
+              )}
+              <b className="font-serif text-2xl font-black text-[#6a2fb0]">{story.coupon.points} puan</b>
+            </div>
+          </div>
+        </div>
+      )}
       {story.feed && (
         <div className="flex flex-col text-[12.5px] leading-snug">
           {story.feed.map((f, i) => (
