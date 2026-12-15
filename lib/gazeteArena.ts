@@ -21,6 +21,7 @@ export interface ArenaData {
 }
 
 export const MAX_QUESTIONS_PER_WEEK = 2;
+export const MAX_CHALLENGES_PER_WEEK = 2;
 export const MAX_QUESTION_LENGTH = 500;
 export const MAX_ANSWER_LENGTH = 300;
 
@@ -80,15 +81,22 @@ function errText(e: { message?: string } | null): string | null {
     : "Kaydedilemedi, tekrar dene.";
 }
 
+// Haftada en fazla MAX_CHALLENGES_PER_WEEK meydan okuma (veritabanı da aynı sınırı uygular).
 export async function setChallenge(meId: string, weekId: number, rivalId: string): Promise<string | null> {
   const { error } = await supabase
     .from("gazete_challenges")
-    .upsert({ challenger_id: meId, rival_id: rivalId, gameweek_id: weekId }, { onConflict: "challenger_id,gameweek_id" });
+    .insert({ challenger_id: meId, rival_id: rivalId, gameweek_id: weekId });
+  if (error?.code === "23505") return "Bu rakibe bu hafta zaten meydan okudun.";
   return errText(error);
 }
 
-export async function clearChallenge(meId: string, weekId: number): Promise<string | null> {
-  const { error } = await supabase.from("gazete_challenges").delete().eq("challenger_id", meId).eq("gameweek_id", weekId);
+export async function clearChallenge(meId: string, weekId: number, rivalId: string): Promise<string | null> {
+  const { error } = await supabase
+    .from("gazete_challenges")
+    .delete()
+    .eq("challenger_id", meId)
+    .eq("gameweek_id", weekId)
+    .eq("rival_id", rivalId);
   return errText(error);
 }
 
