@@ -93,6 +93,58 @@ function ReactionBar({
   );
 }
 
+function StandingsTable({ tabs, meId }: { tabs: NonNullable<Story["rowTabs"]>; meId?: string }) {
+  const [key, setKey] = useState(tabs[0].key);
+  const tab = tabs.find((t) => t.key === key) ?? tabs[0];
+  return (
+    <div>
+      <div className="mb-2 flex gap-1.5">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setKey(t.key)}
+            className={`rounded-full border px-3 py-1 text-[12px] font-bold transition-colors ${
+              t.key === key ? "border-charcoal bg-charcoal text-white" : "border-charcoal/25 bg-white hover:border-charcoal"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab.rows.length === 0 ? (
+        <p className="py-3 text-center text-[12.5px] text-charcoal/60">{tab.empty ?? "Henüz veri yok."}</p>
+      ) : (
+        <table className="w-full text-[12.5px]">
+          <thead>
+            <tr className="border-b border-charcoal/30 text-[10px] uppercase tracking-wider text-charcoal/55">
+              <th className="w-8 py-1 text-left font-bold">Sıra</th>
+              <th className="py-1 text-left font-bold">Takım</th>
+              <th className="py-1 text-right font-bold">Puan</th>
+              <th className="py-1 pl-3 text-right font-bold">Fark</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tab.rows.map((r) => (
+              <tr key={`${r.label}-${r.team.userId}`} className="border-b border-charcoal/10 last:border-0">
+                <td className="py-1.5 pr-2 text-charcoal/65">{r.label}</td>
+                <td className="py-1.5">
+                  <Link href={r.team.userId === meId ? "/kadro" : `/takim/${r.team.userId}`} className="flex items-center gap-2">
+                    <TeamEmblem emblem={r.team.emblem} color1={r.team.color1} color2={r.team.color2} size={22} />
+                    <span className="truncate">{r.team.name}</span>
+                  </Link>
+                </td>
+                <td className="whitespace-nowrap py-1.5 text-right font-bold tabular-nums">{r.pts}</td>
+                <td className="whitespace-nowrap py-1.5 pl-3 text-right font-serif font-bold tabular-nums text-charcoal/80">{r.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 function StoryCard({
   story,
   meId,
@@ -357,11 +409,11 @@ function StoryCard({
           {story.qa.map((x, i) => (
             <div key={x.id ?? i} className="flex flex-col gap-1.5 border-l-[3px] border-charcoal pl-3">
               <div className="text-[13px] leading-relaxed">
-                <b className="font-serif">{x.asker.name}</b> soruyor → <b className="font-serif">{x.target.name}</b>: “{x.question}”
+                <b className="font-serif">{x.asker.name}</b> muhabiri soruyor → <b className="font-serif">{x.target.name} Tek. Dir.</b>: “{x.question}”
               </div>
               <div className="rounded bg-amber-500/15 px-2.5 py-2 font-serif text-sm italic leading-relaxed">
                 <small className="mb-0.5 block font-sans text-[10.5px] font-bold uppercase not-italic tracking-wide text-amber-600">
-                  {x.target.name} cevapladı
+                  {x.target.name} Tek. Dir. cevapladı
                 </small>
                 “{x.answer}”
               </div>
@@ -449,26 +501,30 @@ function StoryCard({
           ))}
         </div>
       )}
-      {story.rows && (
-        <table className="w-full text-[12.5px]">
-          <tbody>
-            {story.rows.map((r) => (
-              <tr key={`${r.label}-${r.team.userId}`} className="border-b border-charcoal/10 last:border-0">
-                <td className="w-2/5 py-1.5 pr-2 text-charcoal/65">{r.label}</td>
-                <td className="py-1.5">
-                  <Link
-                    href={r.team.userId === meId ? "/kadro" : `/takim/${r.team.userId}`}
-                    className="flex items-center gap-2"
-                  >
-                    <TeamEmblem emblem={r.team.emblem} color1={r.team.color1} color2={r.team.color2} size={22} />
-                    <span className="truncate">{r.team.name}</span>
-                  </Link>
-                </td>
-                <td className="whitespace-nowrap py-1.5 text-right font-serif font-bold">{r.value}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {story.rowTabs ? (
+        <StandingsTable tabs={story.rowTabs} meId={meId} />
+      ) : (
+        story.rows && (
+          <table className="w-full text-[12.5px]">
+            <tbody>
+              {story.rows.map((r) => (
+                <tr key={`${r.label}-${r.team.userId}`} className="border-b border-charcoal/10 last:border-0">
+                  <td className="w-2/5 py-1.5 pr-2 text-charcoal/65">{r.label}</td>
+                  <td className="py-1.5">
+                    <Link
+                      href={r.team.userId === meId ? "/kadro" : `/takim/${r.team.userId}`}
+                      className="flex items-center gap-2"
+                    >
+                      <TeamEmblem emblem={r.team.emblem} color1={r.team.color1} color2={r.team.color2} size={22} />
+                      <span className="truncate">{r.team.name}</span>
+                    </Link>
+                  </td>
+                  <td className="whitespace-nowrap py-1.5 text-right font-serif font-bold">{r.value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
       )}
       {story.duels && (
         <div className="flex flex-col gap-2.5">
