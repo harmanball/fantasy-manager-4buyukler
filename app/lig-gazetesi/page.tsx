@@ -340,15 +340,31 @@ function StoryCard({
                 </small>
               </div>
             </div>
+            <div className="grid grid-cols-[1fr_50px_50px_42px] gap-1 border-b border-[#cdb98a] pb-1 pt-2 text-center text-[9px] font-bold tracking-[.12em] text-[#8a7a4a]">
+              <span className="text-left">MAÇ</span>
+              <span>TAHMİN</span>
+              <span>SKOR</span>
+              <span>PUAN</span>
+            </div>
             {story.coupon.rows.map((r, i) => (
-              <div key={i} className="grid grid-cols-[1fr_auto_auto] items-center gap-1.5 border-b border-dotted border-[#d8c9a0] py-[5px] text-[11.5px]">
+              <div key={i} className="grid grid-cols-[1fr_50px_50px_42px] items-center gap-1 border-b border-dotted border-[#d8c9a0] py-1.5 text-[11.5px]">
                 <span className="truncate">{r.match}</span>
-                <span className="whitespace-nowrap font-serif text-xs font-extrabold">
-                  <s className="mr-1 font-normal text-[#a09070]">{r.pred}</s>
+                <span
+                  className={`rounded-[7px] py-0.5 text-center font-serif text-[13px] font-extrabold ${
+                    r.exact ? "bg-[#d8efd9] text-[#1b5e20]" : "bg-[#efe6cc] text-[#6b5a2a]"
+                  }`}
+                >
+                  {r.pred}
+                </span>
+                <span
+                  className={`rounded-[7px] py-0.5 text-center font-serif text-[13px] font-extrabold ${
+                    r.exact ? "bg-[#1b5e20] text-white" : "bg-[#2a1a00] text-[#ffe9a6]"
+                  }`}
+                >
                   {r.result}
                 </span>
                 <span
-                  className={`min-w-[34px] rounded-[9px] px-1.5 py-px text-center text-[11px] font-extrabold ${
+                  className={`rounded-[9px] py-px text-center text-[11px] font-extrabold ${
                     r.exact ? "bg-green-700 text-white" : "bg-[#eadfc0]"
                   }`}
                 >
