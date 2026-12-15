@@ -98,7 +98,7 @@ export default function HaftaninTakimiPage() {
       <AppHeader />
       <main className="mx-auto max-w-3xl px-3 py-4 sm:px-6 sm:py-6">
       <div className="flex flex-col gap-4 rounded-xl bg-background p-4 sm:p-6">
-        <PageHeader icon="star" title="Haftanın Takımı" />
+        <PageHeader icon="star" title="Haftanın Kadrosu" />
 
         {weeks.length === 0 && !loading ? (
           <p className="rounded-lg border border-charcoal/10 bg-white px-4 py-6 text-center text-sm text-foreground/60">
