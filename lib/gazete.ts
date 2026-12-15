@@ -492,6 +492,8 @@ interface Facts {
   race: { userId: string; total: number }[];
   gapNow: number;
   gapBefore: number | null;
+  gap23Now: number | null; // 2. ile 3. arasındaki puan farkı (şimdi)
+  gap23Before: number | null; // ... geçen haftaki tabloda
   captainChangers: Entry[];
   weekAvg: number;
   latestCaptainStar: { userId: string; player: string; points: number } | null;
@@ -859,10 +861,13 @@ function computeFacts(data: GazeteData, W: WeekInfo[]): Facts {
   const race = totalsAt(weekIds.length - 1).slice(0, 3);
   const gapNow = race.length >= 2 ? race[0].total - race[1].total : 0;
   let gapBefore: number | null = null;
+  let gap23Before: number | null = null;
   if (weekIds.length >= 3) {
     const t = totalsAt(weekIds.length - 2);
     if (t.length >= 2) gapBefore = t[0].total - t[1].total;
+    if (t.length >= 3) gap23Before = t[1].total - t[2].total;
   }
+  const gap23Now = race.length >= 3 ? race[1].total - race[2].total : null;
 
   // Kaptan değiştiren
   const captainChangers: Entry[] = [];
@@ -992,6 +997,8 @@ function computeFacts(data: GazeteData, W: WeekInfo[]): Facts {
     race,
     gapNow,
     gapBefore,
+    gap23Now,
+    gap23Before,
     captainChangers,
     weekAvg: Math.round(weekAvgOf(latest.id)),
     latestCaptainStar,
@@ -1360,6 +1367,20 @@ function buildStories(data: GazeteData, W: WeekInfo[], facts: Facts, seed: numbe
           { text: facts.gapNow === 0 ? " yok" : " var" },
         ],
         deck: trend.trim() || "Genel sıralamada ilk üç takım.",
+        stats: [
+          {
+            label: `1.–2. arası${facts.race[1] && T(facts.race[1].userId) ? ` (${leader.name} – ${T(facts.race[1].userId)!.name})` : ""}`,
+            value: `${facts.gapNow} puan · geçen hafta ${facts.gapBefore === null ? "—" : facts.gapBefore}`,
+          },
+          ...(facts.gap23Now !== null && facts.race[2] && T(facts.race[1].userId) && T(facts.race[2].userId)
+            ? [
+                {
+                  label: `2.–3. arası (${T(facts.race[1].userId)!.name} – ${T(facts.race[2].userId)!.name})`,
+                  value: `${facts.gap23Now} puan · geçen hafta ${facts.gap23Before === null ? "—" : facts.gap23Before}`,
+                },
+              ]
+            : []),
+        ],
         race: facts.race
           .map((r) => ({ team: T(r.userId)!, points: r.total, pct: Math.round((r.total / top) * 100) }))
           .filter((r) => r.team),
@@ -1933,6 +1954,162 @@ function buildPickStories(
 }
 
 // ───────────────────────── Yeni düzen kartları ─────────────────────────
+
+// ───────── Haftalık sıralama yardımcıları (podyum haberleri, mercek, puan durumu) ─────────
+const ORD_IDI: Record<number, string> = {
+  1: "birinciydi", 2: "ikinciydi", 3: "üçüncüydü", 4: "dördüncüydü", 5: "beşinciydi",
+  6: "altıncıydı", 7: "yedinciydi", 8: "sekizinciydi", 9: "dokuzuncuydu", 10: "onuncuydu",
+};
+function ordIdi(n: number): string {
+  return ORD_IDI[n] ?? `${n}. sıradaydı`;
+}
+// Bir haftanın puan tablosu (haftalık puana göre, eşit puanlar aynı sırayı paylaşır).
+function weekTable(data: GazeteData, weekId: number): { u: string; pts: number; rank: number }[] {
+  const arr = [...data.scores.entries()]
+    .filter(([u, m]) => data.teams.has(u) && m.get(weekId) !== undefined)
+    .map(([u, m]) => ({ u, pts: m.get(weekId)! }))
+    .sort((a, b) => b.pts - a.pts || data.teams.get(a.u)!.name.localeCompare(data.teams.get(b.u)!.name, "tr"));
+  return arr.map((x) => ({ ...x, rank: 1 + arr.filter((y) => y.pts > x.pts).length }));
+}
+
+// Haftanın 2.'si ve 3.'sü: puan, birinciyle fark, geçen haftaki sıra.
+function buildPodiumStory(data: GazeteData, W: WeekInfo[], place: 2 | 3, seed: number): Story | null {
+  const latest = W[W.length - 1];
+  const prev = W[W.length - 2];
+  const cur = weekTable(data, latest.id);
+  const entry = cur[place - 1];
+  if (!entry || cur.length < place) return null;
+  const t = data.teams.get(entry.u);
+  const leader = data.teams.get(cur[0].u);
+  if (!t || !leader) return null;
+  const diff = cur[0].pts - entry.pts;
+  const prevTable = prev ? weekTable(data, prev.id) : [];
+  const prevRank = prevTable.find((x) => x.u === entry.u)?.rank ?? null;
+  const ordTitle = place === 2 ? "ikincisi" : "üçüncüsü";
+  const headline: Part[] =
+    place === 2
+      ? pick<Part[]>(
+          [
+            [{ text: t.name, hot: true }, { text: " haftayı ikinci kapattı: " }, { text: `${entry.pts} puan`, hot: true }],
+            [{ text: "Zirvenin hemen ardında: " }, { text: t.name, hot: true }, { text: ` ${entry.pts} puan` }],
+          ],
+          seed
+        )
+      : pick<Part[]>(
+          [
+            [{ text: t.name, hot: true }, { text: " podyumun son basamağında: " }, { text: `${entry.pts} puan`, hot: true }],
+            [{ text: "Bronz madalya: " }, { text: t.name, hot: true }, { text: ` ${entry.pts} puan` }],
+          ],
+          seed
+        );
+  const deckParts: string[] = [
+    diff > 0 ? `Haftanın birincisi ${leader.name} ile arasında ${diff} puan fark var.` : `Haftanın birincisi ${leader.name} ile aynı puanı yaptı.`,
+  ];
+  if (prev) deckParts.push(prevRank ? `Geçen hafta haftalık sıralamada ${prevRank}. sırada tamamlamıştı.` : "Geçen hafta puan tablosunda yer almıyordu.");
+  return {
+    id: place === 2 ? "weeksecond" : "weekthird",
+    kicker: `${latest.weekNumber}. haftanın ${ordTitle}`,
+    team: t,
+    headline,
+    deck: deckParts.join(" "),
+    bigNumber: String(entry.pts),
+    bigLabel: `puan · haftanın ${ordTitle}`,
+    stats: [
+      { label: "1. ile fark", value: diff > 0 ? `−${diff}` : "0" },
+      { label: "Geçen hafta", value: prevRank ? `${prevRank}. sıra` : "—" },
+    ],
+  };
+}
+
+// Genel puan durumu: yalnızca basamaklar arası puan farkı + her hafta farklı 3 takıma yorum.
+function buildStandingsStory(data: GazeteData, W: WeekInfo[], seed: number): Story | null {
+  const T = (id: string) => data.teams.get(id);
+  const cum = cumulativeTotals(data, W);
+  const totals = cum[cum.length - 1];
+  const ranked = rankedUsers(data, totals);
+  if (ranked.length < 3) return null;
+  const prevTotals = cum.length > 1 ? cum[cum.length - 2] : null;
+  const prevRanked = prevTotals ? rankedUsers(data, prevTotals) : [];
+  const tot = (u: string) => totals.get(u) ?? 0;
+
+  const rows = ranked.map((u, i) => {
+    const gap = i === 0 ? 0 : tot(ranked[i - 1]) - tot(u);
+    return { team: T(u)!, label: `${i + 1}.`, value: i === 0 ? "Lider" : gap === 0 ? "berabere" : `−${gap}` };
+  });
+
+  // Hafta numarasından türeyen sabit "rastgelelik": aynı sayıda hep aynı 3 takım, her hafta farklı.
+  let s = (seed * 2654435761 + 12345) >>> 0;
+  const rnd = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const idx = ranked.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  const chosen = idx.slice(0, 3).sort((a, b) => a - b);
+
+  const feed: NonNullable<Story["feed"]> = chosen.map((i, k) => {
+    const u = ranked[i];
+    const name = T(u)!.name;
+    const up = i > 0 ? ranked[i - 1] : null;
+    const down = i < ranked.length - 1 ? ranked[i + 1] : null;
+    const gapUp = up ? tot(up) - tot(u) : 0;
+    const gapDown = down ? tot(u) - tot(down) : 0;
+    const prevIdx = prevRanked.indexOf(u);
+    const moved = prevIdx >= 0 ? prevIdx - i : 0; // + yükseldi
+    const prevGapUp = up && prevTotals && prevTotals.has(up) && prevTotals.has(u) ? (prevTotals.get(up) ?? 0) - (prevTotals.get(u) ?? 0) : null;
+    let tail = "";
+    if (moved > 0) tail = ` Geçen haftaya göre ${moved} basamak yükseldi.`;
+    else if (moved < 0) tail = ` Geçen haftaya göre ${-moved} basamak geriledi.`;
+    else if (up && prevGapUp !== null && prevGapUp !== gapUp) tail = ` Bir üstle fark geçen hafta ${prevGapUp} puandı, ${gapUp < prevGapUp ? "kapanıyor" : "açılıyor"}.`;
+    const v = seed + k + i;
+    let parts: Part[];
+    if (i === 0) {
+      const second = T(ranked[1])!.name;
+      parts = pick<Part[]>(
+        [
+          [{ text: name, hot: true }, { text: ` zirvede ve arkasındaki ` }, { text: second, hot: true }, { text: ` ile arasında ${gapDown} puan var.${tail}` }],
+          [{ text: name, hot: true }, { text: ` koltuğunu koruyor: ikinci ` }, { text: second, hot: true }, { text: ` ${gapDown} puan geride.${tail}` }],
+        ],
+        v
+      );
+    } else if (!down) {
+      const upName = T(up!)!.name;
+      parts = pick<Part[]>(
+        [
+          [{ text: name, hot: true }, { text: ` son sırada; bir üstündeki ` }, { text: upName, hot: true }, { text: ` ile arası ${gapUp} puan.${tail}` }],
+          [{ text: name, hot: true }, { text: ` tabloyu kapatıyor, ` }, { text: upName, hot: true }, { text: ` için ${gapUp} puanlık yol var.${tail}` }],
+        ],
+        v
+      );
+    } else {
+      const upName = T(up!)!.name;
+      const downName = T(down)!.name;
+      parts = pick<Part[]>(
+        [
+          [{ text: name, hot: true }, { text: ` ${i + 1}. sırada: bir üstteki ` }, { text: upName, hot: true }, { text: ` ile ${gapUp} puan, bir alttaki ` }, { text: downName, hot: true }, { text: ` ile ${gapDown} puan var.${tail}` }],
+          gapUp <= gapDown
+            ? [{ text: name, hot: true }, { text: ` yukarı bakıyor: ` }, { text: upName, hot: true }, { text: ` ile arasında yalnızca ${gapUp} puan var.${tail}` }]
+            : [{ text: name, hot: true }, { text: ` arkasını kollamalı: ` }, { text: downName, hot: true }, { text: ` yalnızca ${gapDown} puan geride.${tail}` }],
+        ],
+        v
+      );
+    }
+    return { tag: `${i + 1}. sıra`, parts };
+  });
+
+  return {
+    id: "standings",
+    kicker: "Puan durumu",
+    headline: [{ text: "Genel sıralama: " }, { text: "basamak basamak fark", hot: true }],
+    deck: "Rakamlar, her takımın bir üstündeki takımla arasındaki puan farkını gösterir.",
+    rows,
+    feed,
+    full: true,
+  };
+}
 
 function lastName(n: string): string {
   const parts = n.trim().split(/\s+/);
@@ -2723,6 +2900,12 @@ function buildLensStory(data: GazeteData, W: WeekInfo[]): Story | null {
     return `${cnt.DEF}-${cnt.MID}-${cnt.FWD}`;
   };
 
+  // Son 3 haftanın haftalık sıralama tabloları (bu hafta, geçen hafta, ondan önceki)
+  const wkTables = [0, 1, 2]
+    .map((k) => W[W.length - 1 - k])
+    .filter((w): w is WeekInfo => !!w)
+    .map((w) => weekTable(data, w.id));
+
   const cards: NonNullable<Story["lens"]> = [];
   for (const s of squads) {
     type Cand = { score: number; tone: "warn" | "good" | "info"; text: string; sub?: string };
@@ -2931,6 +3114,28 @@ function buildLensStory(data: GazeteData, W: WeekInfo[]): Story | null {
       }
     }
 
+    // Son 3 haftanın puan ve sıralaması: her takımda mutlaka gösterilir.
+    {
+      const hist = wkTables.map((tb) => tb.find((x) => x.u === s.u) ?? null);
+      if (hist[0] && hist[1]) {
+        const r0 = hist[0].rank;
+        const r1 = hist[1].rank;
+        const r2 = hist[2]?.rank;
+        const lead =
+          r0 > r1
+            ? `Bu hafta ${r0}. ancak bir önceki hafta ${ordIdi(r1)}.`
+            : `Bu hafta ${r0}., bir önceki hafta ise ${ordIdi(r1)}.`;
+        const before = r2 !== undefined ? ` Onun öncesinde de ${r2}. sırada tamamlamıştı.` : "";
+        const pts = hist.map((h) => (h ? `${h.pts} (${h.rank}.)` : "—")).join(" · ");
+        c.push({
+          score: 1000,
+          tone: r0 < r1 ? "good" : r0 > r1 ? "warn" : "info",
+          text: lead + before,
+          sub: `Son ${hist.filter(Boolean).length} hafta, puan (sıra): ${pts}`,
+        });
+      }
+    }
+
     c.sort((a, b) => b.score - a.score);
     const items = c.slice(0, 4).map(({ tone, text, sub }) => ({ tone, text, sub }));
     cards.push({ team: s.team, points: s.pts, rank: nowIdx >= 0 ? nowIdx + 1 : 0, move, items });
@@ -2983,6 +3188,12 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
   if (news) stories.weeknews = news;
   const rm = buildRankMove(data, W);
   if (rm) stories.rankmove = rm;
+  const p2 = buildPodiumStory(data, W, 2, latest.weekNumber);
+  if (p2) stories.weeksecond = p2;
+  const p3 = buildPodiumStory(data, W, 3, latest.weekNumber + 1);
+  if (p3) stories.weekthird = p3;
+  const sd = buildStandingsStory(data, W, latest.weekNumber);
+  if (sd) stories.standings = sd;
   const ws = buildWeekStar(data, W);
   if (ws) stories.weekstar = ws;
   const pres = buildPredResults(data, predW);
@@ -3039,7 +3250,7 @@ export function buildIssue(data: GazeteData, weekNumber: number): Issue | null {
 
   const layout: [string, string[]][] = [
     ["Haftanın Haberi", ["weeknews"]],
-    ["Puan Durumu", ["bestweek", "comeback", "worst", "champion", "riser", "race", "rankmove"]],
+    ["Puan Durumu", ["weeksecond", "weekthird", "comeback", "worst", "champion", "riser", "race", "standings", "rankmove"]],
     ["Kadro Köşesi", ["weekstar", "teamofweek", "transferweek", "crowd", "motm", "gentle", "picksolo", "picktwins"]],
     ["Takımlar Mercek Altında", ["lens"]],
     ["Diziliş Servisi", ["formloyal", "formweek", "formmatrix"]],
