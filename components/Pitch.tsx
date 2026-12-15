@@ -55,6 +55,15 @@ function layoutSlots(slots: SquadSlot[]): PositionedSlot[] {
   return positioned;
 }
 
+// Puana göre parlama rengi: 20+ altın, 9+ yeşil, pozitif nötr, negatif kırmızı.
+function glowOf(p: number | undefined): { color: string; shadow: string } {
+  if (p === undefined) return { color: "#c9ccd8", shadow: "0 0 6px rgba(255,255,255,.25)" };
+  if (p >= 20) return { color: "#ffd76a", shadow: "0 0 22px #ffd76a" };
+  if (p >= 9) return { color: "#7dff9a", shadow: "0 0 14px #7dff9a" };
+  if (p < 0) return { color: "#ff8a80", shadow: "0 0 10px #ff8a80" };
+  return { color: "#c9ccd8", shadow: "0 0 6px rgba(201,204,216,.6)" };
+}
+
 // Not: dolu bir slota (avatara ya da puan rozetine) dokunmak AYNI eylemi
 // tetikler — onSlotTap(slot) — ve üst bileşen (kadro/takım sayfası) tek,
 // birleşik bir pop-up açar. Puan rozeti artık ayrı bir tıklama alanı değil,
@@ -74,7 +83,10 @@ export function Pitch({
 
   return (
     <div className="mx-auto w-full max-w-[360px] sm:max-w-[440px]">
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-pitch">
+      <div
+        className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-pitch"
+        style={{ background: "radial-gradient(ellipse at 50% 0%, #1a6a48, #0c2f23 75%)" }}
+      >
         {/* Saha çizgileri — viewBox konteynerle aynı 3:4 oranında, bu yüzden bozulma olmaz */}
         <svg
           viewBox="0 0 300 400"
@@ -115,38 +127,40 @@ export function Pitch({
             }
           >
             {slot.player ? (
-              <TeamBadge
-                team={slot.player.team}
-                size={34}
-                role={slot.player.id === captainId ? "captain" : undefined}
-              />
+              <div
+                className="rounded-full"
+                style={{ boxShadow: glowOf(lastWeekPoints?.[slot.player.id]).shadow }}
+              >
+                <TeamBadge
+                  team={slot.player.team}
+                  size={42}
+                  role={slot.player.id === captainId ? "captain" : undefined}
+                />
+              </div>
             ) : (
               <div className="flex h-[30px] w-[30px] items-center justify-center rounded-full border-2 border-dashed border-ivory/40 text-ivory/50">
                 <span className="text-base leading-none">+</span>
               </div>
             )}
-            <span className="max-w-[62px] truncate text-[10px] font-medium text-ivory">
+            <span className="max-w-[66px] truncate text-[11px] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,.7)]">
               {slot.player ? slot.player.name.split(" ").pop() : positionLabel(slot.position)}
             </span>
             {slot.player && (
-              <span className="flex items-center gap-1">
-                <span className="text-[8px] font-medium text-ivory/75">
-                  {slot.player.team}
-                </span>
+              <span className="flex flex-col items-center gap-0.5">
                 {lastWeekPoints?.[slot.player.id] !== undefined && (
                   <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                      lastWeekPoints[slot.player.id] > 0
-                        ? "bg-green-500/90 text-ivory"
-                        : lastWeekPoints[slot.player.id] < 0
-                        ? "bg-red-500/90 text-ivory"
-                        : "bg-ivory/20 text-ivory"
-                    }`}
+                    className="-mt-0.5 rounded-full border px-1.5 py-px text-[10.5px] font-black leading-tight"
+                    style={{
+                      color: glowOf(lastWeekPoints[slot.player.id]).color,
+                      borderColor: glowOf(lastWeekPoints[slot.player.id]).color,
+                      background: "#0b0b12",
+                    }}
                   >
                     {lastWeekPoints[slot.player.id] > 0 ? "+" : ""}
                     {lastWeekPoints[slot.player.id]}
                   </span>
                 )}
+                <span className="text-[9px] font-bold text-white/70">{slot.player.team}</span>
               </span>
             )}
           </div>
