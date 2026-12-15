@@ -22,6 +22,7 @@ import { FormationPicker } from "@/components/FormationPicker";
 import { Pitch, SquadSlot, buildSlots } from "@/components/Pitch";
 import { StatCards } from "@/components/StatCards";
 import { PlayerPointsModal } from "@/components/PlayerPointsModal";
+import { TakimVitrin } from "@/components/TakimVitrin";
 import { PredictionsView } from "@/components/PredictionsView";
 import { TeamEmblem } from "@/components/TeamEmblem";
 import { EmblemId, DEFAULT_EMBLEM, DEFAULT_COLOR1, DEFAULT_COLOR2 } from "@/lib/emblems";
@@ -189,13 +190,15 @@ export default function TakimPage() {
         <div className="flex flex-col items-center gap-1.5">
           <TeamEmblem emblem={ownerEmblem} color1={ownerColor1} color2={ownerColor2} size={56} />
           <h1 className="text-center font-display text-2xl font-bold text-charcoal sm:text-3xl">
-            {ownerName} Takım Kadro
+            {ownerName}
           </h1>
           {ownerSlogan && (
             <p className="text-center text-xs italic text-foreground/60">{ownerSlogan}</p>
           )}
         </div>
       )}
+
+      <TakimVitrin userId={targetUserId} />
 
       {weeklySeries.length >= 2 && <PerformanceChart data={weeklySeries} maxByWeek={maxByWeek} userId={targetUserId} />}
 
