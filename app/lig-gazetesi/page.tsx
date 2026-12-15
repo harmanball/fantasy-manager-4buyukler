@@ -5,6 +5,8 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { TeamEmblem } from "@/components/TeamEmblem";
+import { JerseyIcon } from "@/components/JerseyIcon";
+import type { TeamCode } from "@/lib/teams";
 import { PressConference } from "@/components/PressConference";
 import { GazeteArena } from "@/components/GazeteArena";
 import { LeaderPeak } from "@/components/LeaderPeak";
@@ -438,23 +440,58 @@ function StoryCard({
         </div>
       )}
       {story.pitch && (
-        <div className="flex flex-col gap-2">
-          {story.pitch.map((line, li) => (
-            <div key={li} className="flex flex-wrap justify-center gap-1.5">
-              {line.map((pl) => (
-                <div
-                  key={`${pl.tag}-${pl.name}`}
-                  className={`min-w-[88px] rounded border px-2 py-1 text-center text-xs ${
-                    pl.cap ? "border-red-700 bg-red-700/5" : "border-charcoal/20 bg-white"
-                  }`}
-                >
-                  <small className="block text-[10px] text-charcoal/60">{pl.tag}</small>
-                  {pl.name}
-                  <b className="block font-serif text-[15px]">{pl.value}</b>
-                </div>
-              ))}
-            </div>
-          ))}
+        <div className="rounded-lg bg-gradient-to-br from-[#16213a] to-[#2a1747] px-2 py-3 text-white">
+          <div className="flex flex-col gap-2.5">
+            {story.pitch.map((line, li) => (
+              <div key={li} className="flex justify-center gap-1.5">
+                {line.map((pl) => {
+                  const pts = pl.pts ?? 0;
+                  const bg =
+                    pts >= 20
+                      ? "linear-gradient(135deg,#fff4bf,#e0b84a 35%,#fff0a8 55%,#c99a2b 80%,#fff4bf)"
+                      : pts >= 10
+                      ? "linear-gradient(135deg,#f5f5f5,#cfd3da 40%,#f2f2f2 60%,#b9bec8)"
+                      : "linear-gradient(135deg,#f3d6b0,#c58a52 40%,#efc999 60%,#a87038)";
+                  const owners = pl.owners ?? [];
+                  return (
+                    <div
+                      key={`${pl.tag}-${pl.name}`}
+                      className="relative min-w-0 max-w-[78px] flex-1 rounded-[9px] px-0.5 pb-1 pt-1.5 text-center text-[#2b1d00]"
+                      style={{ background: bg }}
+                    >
+                      {pl.cap && (
+                        <span className="absolute -right-1 -top-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full border-[1.5px] border-[#ffd76a] bg-[#111] text-[10px] font-black text-[#ffd76a]">
+                          K
+                        </span>
+                      )}
+                      <div className="font-serif text-[22px] font-black leading-none">{pts}</div>
+                      <div className="text-[8px] font-bold tracking-wider opacity-70">{pl.tag}</div>
+                      <div className="flex justify-center py-0.5">
+                        {pl.club && <JerseyIcon team={pl.club as TeamCode} size={30} />}
+                      </div>
+                      <div className="truncate px-0.5 text-[9.5px] font-extrabold">{pl.name}</div>
+                      <div
+                        className="mt-0.5 flex min-h-[19px] items-center justify-center border-t border-[#2b1d00]/25 pt-[3px]"
+                        title={owners.map((o) => o.name).join(", ")}
+                      >
+                        {owners.slice(0, 3).map((o, i) => (
+                          <span key={o.userId} className={`rounded-full bg-white/80 ${i > 0 ? "-ml-1" : ""}`}>
+                            <TeamEmblem emblem={o.emblem} color1={o.color1} color2={o.color2} size={15} />
+                          </span>
+                        ))}
+                        {owners.length > 3 && <span className="ml-0.5 text-[9px] font-bold">+{owners.length - 3}</span>}
+                        {owners.length === 0 && <span className="text-[9px] opacity-50">—</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-center text-[11px] text-[#a8a5d4]">
+            <b className="font-serif text-[20px] text-[#ffd76a]">{story.pitch.flat().reduce((t, x) => t + (x.pts ?? 0), 0)}</b>{" "}
+            puanlık karma · logolar oyuncuyu kadrosunda tutan takımlar
+          </p>
         </div>
       )}
       {story.quote && (
