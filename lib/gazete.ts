@@ -64,6 +64,8 @@ export interface GazeteData {
   // Meydan okumalar (tüm haftalar) ve cevaplanan basın toplantısı soruları (hafta id -> sorular)
   challenges: { challengerId: string; rivalId: string; weekId: number }[];
   pressQA: Map<number, { id: number; askerId: string; targetId: string; question: string; answer: string }[]>;
+  // Teknik direktör değerlendirmeleri: "<tür>:<hafta id>:<kullanıcı>" -> metin
+  statements: Map<string, string>;
 }
 
 interface FixtureResult {
@@ -125,6 +127,7 @@ export async function loadGazeteData(): Promise<GazeteData> {
     sloganChanges: new Map(),
     challenges: [],
     pressQA: new Map(),
+    statements: new Map(),
   };
   if (weeks.length === 0) return empty;
 
@@ -366,7 +369,13 @@ export async function loadGazeteData(): Promise<GazeteData> {
     pressQA.get(gw)!.push({ id: r.id as number, askerId: r.asker_id as string, targetId: r.target_id as string, question: r.question as string, answer: ans });
   }
 
-  return { weeks, teams, scores, picks, stats, players, captainMult, fixtures, predictions, lockedWeek, currentWeek, teamsOfWeek, sloganChanges, challenges, pressQA };
+  const statements: GazeteData["statements"] = new Map();
+  for (const r of await fetchAll("gazete_statements", "user_id, gameweek_id, kind, body", ["gameweek_id", "user_id"])) {
+    const body = ((r.body as string | null) ?? "").trim();
+    if (body) statements.set(`${r.kind}:${r.gameweek_id}:${r.user_id}`, body);
+  }
+
+  return { weeks, teams, scores, picks, stats, players, captainMult, fixtures, predictions, lockedWeek, currentWeek, teamsOfWeek, sloganChanges, challenges, pressQA, statements };
 }
 
 // ───────────────────────── Gazete içeriği ─────────────────────────
@@ -406,6 +415,7 @@ export interface Story {
     matches: { name: string; short: string; result: string }[];
     rows: { team: GazeteTeam; cells: { text: string; pts?: number }[]; total: number }[];
   };
+  statement?: { kind: "weeknews" | "leader"; weekId: number; question: string; text: string | null }; // teknik direktör röportajı
   coupon?: { team: GazeteTeam; points: number; exact: number; weekNumber: number; rows: { match: string; pred: string; result: string; pts: number; exact: boolean }[] }; // kahinin haftalık kuponu
   feed?: { tag: string; parts: Part[] }[]; // parts içinde hot=true → kalın yazılacak isim
   seasonBoard?: { team: GazeteTeam; points: number; pct: number }[];
@@ -2203,6 +2213,12 @@ function buildLeaderHero(data: GazeteData, W: WeekInfo[]): Story | null {
     id: "leader",
     kicker: "Manşet · Zirvenin sahibi",
     team: t,
+    statement: {
+      kind: "leader",
+      weekId: W[W.length - 1].id,
+      question: "Zirvenin sahibi oldunuz. Değerlendirmelerinizi almak isteriz, neler söylemek istersiniz?",
+      text: data.statements.get(`leader:${W[W.length - 1].id}:${leaderId}`) ?? null,
+    },
     peak: { leader: t, second, gap },
     headline,
     deck,
@@ -2265,6 +2281,12 @@ function buildWeekNews(data: GazeteData, W: WeekInfo[], seed: number): Story | n
     id: "weeknews",
     kicker: "Haftanın birincisi",
     team: t,
+    statement: {
+      kind: "weeknews",
+      weekId: latest.id,
+      question: "Haftanın birincisi oldunuz. Değerlendirmelerinizi almak isteriz, neler söylemek istersiniz?",
+      text: data.statements.get(`weeknews:${latest.id}:${win.u}`) ?? null,
+    },
     headline,
     deck,
     stats: [
