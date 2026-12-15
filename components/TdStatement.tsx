@@ -28,7 +28,6 @@ export function TdStatement({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const published = statement.text?.trim();
-  if (!published && !(isOwner && canEdit)) return null;
 
   async function save() {
     setBusy(true);
@@ -40,32 +39,43 @@ export function TdStatement({
 
   return (
     <div className="flex flex-col gap-2">
-      {published && (
-        <>
-          <div className="flex items-center gap-2 text-[9.5px] font-bold uppercase tracking-[.14em] text-[#8a7a4a]">
-            Teknik direktör konuştu
-            <span className="h-px flex-1 bg-charcoal/20" />
+      <div className="flex items-center gap-2 text-[9.5px] font-bold uppercase tracking-[.14em] text-[#8a7a4a]">
+        🎙️ Teknik direktöre mikrofon uzattık
+        <span className="h-px flex-1 bg-charcoal/20" />
+      </div>
+      <div className="rounded-xl bg-[#e8e2d0] p-2.5">
+        <div className="mb-2 flex items-end gap-2">
+          <span className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-full bg-charcoal text-[15px] text-white">🎤</span>
+          <div className="max-w-[80%] rounded-2xl rounded-bl-sm bg-white px-3 py-2 text-[12.5px] leading-snug">
+            <small className="mb-0.5 block text-[9.5px] font-bold tracking-wider opacity-60">MUHABİR</small>
+            {statement.question}
           </div>
-          <div className="rounded-xl bg-[#e8e2d0] p-2.5">
-            <div className="mb-2 flex items-end gap-2">
-              <span className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-full bg-charcoal text-[15px] text-white">🎤</span>
-              <div className="max-w-[80%] rounded-2xl rounded-bl-sm bg-white px-3 py-2 text-[12.5px] leading-snug">
-                <small className="mb-0.5 block text-[9.5px] font-bold tracking-wider opacity-60">MUHABİR</small>
-                {statement.question}
-              </div>
-            </div>
-            <div className="flex flex-row-reverse items-end gap-2">
-              <TeamEmblem emblem={team.emblem} color1={team.color1} color2={team.color2} size={30} />
-              <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-pitch px-3 py-2 font-serif text-[13px] leading-snug text-white">
-                <small className="mb-0.5 block font-sans text-[9.5px] font-bold uppercase tracking-wider opacity-70">
-                  {team.name} Tek. Dir.
-                </small>
-                {published}
-              </div>
-            </div>
+        </div>
+        <div className="flex flex-row-reverse items-end gap-2">
+          <TeamEmblem emblem={team.emblem} color1={team.color1} color2={team.color2} size={30} />
+          <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-pitch px-3 py-2 font-serif text-[13px] leading-snug text-white">
+            <small className="mb-0.5 block font-sans text-[9.5px] font-bold uppercase tracking-wider opacity-70">
+              {team.name} Tek. Dir.
+            </small>
+            {published ? (
+              published
+            ) : (
+              <span className="flex items-center gap-2 font-sans text-[11.5px] text-white/65">
+                <span className="flex gap-[3px]" aria-hidden="true">
+                  {[0, 1, 2].map((i) => (
+                    <span
+                      key={i}
+                      className="inline-block h-1.5 w-1.5 animate-bounce rounded-full bg-gold"
+                      style={{ animationDelay: `${i * 0.2}s` }}
+                    />
+                  ))}
+                </span>
+                henüz cevap vermedi
+              </span>
+            )}
           </div>
-        </>
-      )}
+        </div>
+      </div>
 
       {isOwner && canEdit && (
         <div className="rounded-xl border-2 border-dashed border-[#8d6bd6] bg-[#faf7ff] p-3">
