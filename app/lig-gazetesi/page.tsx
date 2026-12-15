@@ -11,6 +11,8 @@ import { PressConference } from "@/components/PressConference";
 import { GazeteArena } from "@/components/GazeteArena";
 import { LeaderPeak } from "@/components/LeaderPeak";
 import { GazeteInbox } from "@/components/GazeteInbox";
+import { TdStatement } from "@/components/TdStatement";
+import { supabase } from "@/lib/supabase";
 import { GAZETE_SCROLL } from "@/lib/gazeteBildirim";
 import { Pirata_One } from "next/font/google";
 import { useSession } from "@/lib/useSession";
@@ -153,12 +155,16 @@ function StoryCard({
   reactions,
   onReact,
   nameOf,
+  canEdit,
+  onSaveStatement,
 }: {
   story: Story;
   meId?: string;
   reactions: ReactionState;
   onReact: (storyId: string, r: ReactionId) => void;
   nameOf: (userId: string) => string;
+  canEdit?: boolean;
+  onSaveStatement?: (st: NonNullable<Story["statement"]>, userId: string, text: string) => Promise<string | null>;
 }) {
   const t = story.team;
   const body = (
@@ -207,6 +213,16 @@ function StoryCard({
           </div>
           <b className="ml-auto flex-none font-serif text-xl">{story.callout.value}</b>
         </div>
+      )}
+      {story.statement && t && onSaveStatement && (
+        <TdStatement
+          key={`${story.statement.kind}-${story.statement.weekId}`}
+          statement={story.statement}
+          team={t}
+          meId={meId}
+          canEdit={!!canEdit}
+          onSave={(st, text) => onSaveStatement(st, t.userId, text)}
+        />
       )}
       {story.twoCol && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -900,6 +916,27 @@ export default function LigGazetesiPage() {
   const meId = session?.user.id;
   const arenaShown =
     !!data && !!meId && selected !== null && data.weeks.length > 0 && selected === data.weeks[data.weeks.length - 1].weekNumber;
+  // Güncel sayı mı? (Teknik direktör değerlendirmesi yalnızca güncel sayıda düzenlenir.)
+  const isLatest = !!data && data.weeks.length > 0 && selected === data.weeks[data.weeks.length - 1].weekNumber;
+
+  async function saveStatement(st: NonNullable<Story["statement"]>, userId: string, text: string): Promise<string | null> {
+    if (!meId || meId !== userId) return "Bu alanı yalnızca takımın sahibi yazabilir.";
+    const { error } = await supabase
+      .from("gazete_statements")
+      .upsert(
+        { user_id: userId, gameweek_id: st.weekId, kind: st.kind, body: text.slice(0, 300), updated_at: new Date().toISOString() },
+        { onConflict: "user_id,gameweek_id,kind" }
+      );
+    if (error) return "Kaydedilemedi, tekrar dene.";
+    setData((prev) => {
+      if (!prev) return prev;
+      const m = new Map(prev.statements);
+      m.set(`${st.kind}:${st.weekId}:${userId}`, text);
+      return { ...prev, statements: m };
+    });
+    return null;
+  }
+
   const challengeStories = issue?.sections.find((sec) => sec.title === "Meydan Okuma")?.stories ?? [];
   const pressStories = issue?.sections.find((sec) => sec.title === "Basın Toplantısı")?.stories ?? [];
   const nameOf = (userId: string) => data?.teams.get(userId)?.name ?? "Bir takım";
@@ -1026,6 +1063,18 @@ export default function LigGazetesiPage() {
                   ))}
                 </div>
               )}
+              {issue.hero.statement && issue.hero.team && (
+                <div className="mt-3">
+                  <TdStatement
+                    key={`${issue.hero.statement.kind}-${issue.hero.statement.weekId}`}
+                    statement={issue.hero.statement}
+                    team={issue.hero.team}
+                    meId={meId}
+                    canEdit={isLatest}
+                    onSave={(st, text) => saveStatement(st, issue.hero!.team!.userId, text)}
+                  />
+                </div>
+              )}
               <ReactionBar storyId={issue.hero.id} state={reactions} canReact={!!meId} onReact={handleReact} nameOf={nameOf} />
             </div>
           )}
@@ -1060,7 +1109,7 @@ export default function LigGazetesiPage() {
                     s.lens ? (
                       <LensCards key={s.id} story={s} />
                     ) : (
-                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} />
+                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} canEdit={isLatest} onSaveStatement={saveStatement} />
                     )
                   )}
                 </div>
@@ -1076,7 +1125,7 @@ export default function LigGazetesiPage() {
                 challengeStories.length > 0 ? (
                   <div className="mb-3 grid grid-cols-1 gap-3">
                     {challengeStories.map((s) => (
-                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} />
+                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} canEdit={isLatest} onSaveStatement={saveStatement} />
                     ))}
                   </div>
                 ) : undefined
@@ -1085,7 +1134,7 @@ export default function LigGazetesiPage() {
                 pressStories.length > 0 ? (
                   <div className="mb-3 grid grid-cols-1 gap-3">
                     {pressStories.map((s) => (
-                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} />
+                      <StoryCard key={s.id} story={s} meId={meId} reactions={reactions} onReact={handleReact} nameOf={nameOf} canEdit={isLatest} onSaveStatement={saveStatement} />
                     ))}
                   </div>
                 ) : undefined
