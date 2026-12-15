@@ -17,6 +17,10 @@ export interface ChampionStats {
   color2: string;
   total: number;
   gap: number; // ikinciyle puan farkı (ikinci yoksa 0)
+  second: { name: string; gap: number } | null; // 2. takım ve onunla fark
+  third: { name: string; gap: number } | null; // 3. takım ve onunla fark
+  playerCount: number | null; // dönemde kadrosunda yer alan farklı oyuncu sayısı
+  captainCount: number | null; // dönemde kullandığı farklı kaptan sayısı
   weeksLeader: number; // dönem içinde toplam puanda lider olduğu hafta sayısı
   bestWeek: number;
   bestWeekNo: number;
@@ -97,6 +101,8 @@ function buildTrophy(
 
   const c = ranked[0];
   const s = ranked[1];
+  const th = ranked[2];
+  const nameOf = (id: string) => byId.get(id)!.squad_name || byId.get(id)!.username;
   const prof = byId.get(c)!;
 
   const series: number[] = [];
@@ -125,6 +131,10 @@ function buildTrophy(
       color2: prof.team_color2 || DEFAULT_COLOR2,
       total: totals.get(c)!,
       gap: s ? totals.get(c)! - totals.get(s)! : 0,
+      second: s ? { name: nameOf(s), gap: totals.get(c)! - totals.get(s)! } : null,
+      third: th ? { name: nameOf(th), gap: totals.get(c)! - totals.get(th)! } : null,
+      playerCount: null,
+      captainCount: null,
       weeksLeader,
       bestWeek: best.get(c)?.pts ?? 0,
       bestWeekNo: best.get(c)?.wk ?? 0,
@@ -165,9 +175,33 @@ export async function fetchTrophies(): Promise<Trophy[]> {
   const weekNos = [...scores.keys()].sort((a, b) => a - b);
   const profiles = (profs ?? []) as Profile[];
 
-  return [
+  const trophies = [
     buildTrophy("half1", "1. Yarı Şampiyonu", 1, HALF1_END, profiles, weekNos, scores, closedWeeks),
     buildTrophy("half2", "2. Yarı Şampiyonu", HALF2_START, SEASON_END, profiles, weekNos, scores, closedWeeks),
     buildTrophy("season", "Sezon Şampiyonu", 1, SEASON_END, profiles, weekNos, scores, closedWeeks),
   ];
+
+  // Kazanılmış kupalar için şampiyonun kadro/kaptan çeşitliliği (user_picks).
+  await Promise.all(
+    trophies.map(async (t) => {
+      if (!t.done || !t.champion) return;
+      const gwIds = (gws ?? [])
+        .filter((g) => (g.week_number as number) >= t.startWeek && (g.week_number as number) <= t.endWeek)
+        .map((g) => g.id as number);
+      if (gwIds.length === 0) return;
+      const { data: picks, error } = await supabase
+        .from("user_picks")
+        .select("player_id, is_captain")
+        .eq("user_id", t.champion.userId)
+        .in("gameweek_id", gwIds)
+        .range(0, 9999);
+      if (error || !picks) return;
+      t.champion.playerCount = new Set(picks.map((p) => p.player_id as string)).size;
+      t.champion.captainCount = new Set(
+        picks.filter((p) => p.is_captain).map((p) => p.player_id as string)
+      ).size;
+    })
+  );
+
+  return trophies;
 }
