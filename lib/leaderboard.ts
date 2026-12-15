@@ -294,3 +294,54 @@ export async function fetchLeaderboardWithTrend(): Promise<LeaderboardRowWithTre
     return { ...r, rankChange };
   });
 }
+
+
+// Kadro ekranındaki istatistik panosu için: bir önceki haftaya göre sıra hareketi.
+// + yükseldi, − düştü. Güncel ve önceki sıra AYNI yöntemle (eşit puan = aynı sıra) hesaplanır.
+export async function fetchUserRankMovement(
+  userId: string,
+  lastWeekId: number
+): Promise<{ overall: number | null; weekly: number | null }> {
+  const none = { overall: null, weekly: null };
+  const [{ data: gws }, { data: profs }, { data: sc }] = await Promise.all([
+    supabase.from("gameweeks").select("id, week_number"),
+    supabase.from("profiles").select("id").eq("approved", true),
+    supabase.from("user_gameweek_scores").select("user_id, gameweek_id, points").range(0, 9999),
+  ]);
+  if (!gws || !profs || !sc) return none;
+  const last = gws.find((g) => (g.id as number) === lastWeekId);
+  if (!last) return none;
+  const prev = gws
+    .filter((g) => (g.week_number as number) < (last.week_number as number))
+    .sort((a, b) => (b.week_number as number) - (a.week_number as number))[0];
+  if (!prev) return none;
+  const approved = new Set(profs.map((p) => p.id as string));
+
+  const rankOf = (totals: Map<string, number>): number | null => {
+    if (!totals.has(userId)) return null;
+    const mine = totals.get(userId)!;
+    let better = 0;
+    for (const [u, t] of totals) if (approved.has(u) && t > mine) better++;
+    return better + 1;
+  };
+  const overallNow = new Map<string, number>();
+  const overallBefore = new Map<string, number>();
+  const weekNow = new Map<string, number>();
+  const weekBefore = new Map<string, number>();
+  for (const r of sc) {
+    const u = r.user_id as string;
+    const gw = r.gameweek_id as number;
+    const pts = (r.points as number) ?? 0;
+    const wn = gws.find((g) => (g.id as number) === gw)?.week_number as number | undefined;
+    if (wn === undefined || wn > (last.week_number as number)) continue;
+    overallNow.set(u, (overallNow.get(u) ?? 0) + pts);
+    if (gw !== lastWeekId) overallBefore.set(u, (overallBefore.get(u) ?? 0) + pts);
+    if (gw === lastWeekId) weekNow.set(u, pts);
+    if (gw === (prev.id as number)) weekBefore.set(u, pts);
+  }
+  const d = (before: number | null, now: number | null) => (before === null || now === null ? null : before - now);
+  return {
+    overall: d(rankOf(overallBefore), rankOf(overallNow)),
+    weekly: d(rankOf(weekBefore), rankOf(weekNow)),
+  };
+}
