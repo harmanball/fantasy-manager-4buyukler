@@ -211,10 +211,12 @@ export default function TakimPage() {
       ) : (
         <>
           {showingLockedPrevWeek && (
-            <p className="rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-xs text-charcoal">
-              Transfer penceresi açık olduğu için bu haftaki kadrosu henüz
-              gösterilmiyor — gördüğün, bir önceki (kilitli) haftanın
-              kadrosu.
+            <p className="flex items-start gap-2 rounded-lg border-2 border-gold bg-gold/15 px-3 py-2.5 text-[13px] font-semibold leading-snug text-charcoal">
+              <span aria-hidden="true" className="text-base leading-none">🔒</span>
+              <span>
+                Transfer penceresi açık olduğu için bu haftaki kadrosu henüz gösterilmiyor —{" "}
+                <b className="font-black">gördüğün, bir önceki (kilitli) haftanın kadrosu.</b>
+              </span>
             </p>
           )}
           {shownWeekName && (
