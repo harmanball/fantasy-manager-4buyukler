@@ -2,7 +2,7 @@
 
 import { Formation, FORMATION_LAYOUT } from "@/lib/teams";
 import { Player, Position } from "@/lib/players";
-import { TeamBadge } from "./TeamBadge";
+import { JerseyIcon } from "./JerseyIcon";
 import { positionLabel } from "@/lib/positionLabels";
 
 export interface SquadSlot {
@@ -128,21 +128,30 @@ export function Pitch({
           >
             {slot.player ? (
               <div
-                className="rounded-full"
-                style={{ boxShadow: glowOf(lastWeekPoints?.[slot.player.id]).shadow }}
+                className="relative grid h-[54px] w-[54px] place-items-center rounded-[14px] border-2 border-[#6b4412]"
+                style={{
+                  background:
+                    "linear-gradient(135deg,#fff3b0 0%,#f2c94c 28%,#c8962a 55%,#f7e08a 80%,#b8841f)",
+                  boxShadow: "0 0 0 2px #f7e08a, 0 0 0 3px #8a5a1a, 0 3px 8px rgba(0,0,0,.65)",
+                }}
               >
-                <TeamBadge
-                  team={slot.player.team}
-                  size={42}
-                  role={slot.player.id === captainId ? "captain" : undefined}
+                <div
+                  className="pointer-events-none absolute inset-0 rounded-[12px]"
+                  style={{ background: "linear-gradient(120deg,rgba(255,255,255,.35),transparent 45%)" }}
                 />
+                <JerseyIcon team={slot.player.team} size={36} />
+                {slot.player.id === captainId && (
+                  <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#A927F5] text-[9px] font-bold text-white shadow">
+                    C
+                  </span>
+                )}
               </div>
             ) : (
               <div className="flex h-[30px] w-[30px] items-center justify-center rounded-full border-2 border-dashed border-ivory/40 text-ivory/50">
                 <span className="text-base leading-none">+</span>
               </div>
             )}
-            <span className="max-w-[66px] truncate text-[11px] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,.7)]">
+            <span className="max-w-[62px] truncate text-[10.5px] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,.7)]">
               {slot.player ? slot.player.name.split(" ").pop() : positionLabel(slot.position)}
             </span>
             {slot.player && lastWeekPoints?.[slot.player.id] !== undefined && (
