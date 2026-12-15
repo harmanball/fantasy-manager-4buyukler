@@ -6,6 +6,7 @@ import type { GazeteTeam } from "@/lib/gazete";
 import {
   ArenaData,
   MAX_ANSWER_LENGTH,
+  MAX_CHALLENGES_PER_WEEK,
   MAX_QUESTIONS_PER_WEEK,
   MAX_QUESTION_LENGTH,
   answerQuestion,
@@ -70,8 +71,7 @@ export function GazeteArena({ meId, teams, pressSlot, challengeSlot }: { meId: s
   async function reload() {
     const a = await fetchArena(meId);
     setArena(a);
-    const mine = a.challenges.find((c) => c.challengerId === meId);
-    setRival(mine ? mine.rivalId : null);
+    setRival(null);
   }
 
   useEffect(() => {
@@ -94,7 +94,8 @@ export function GazeteArena({ meId, teams, pressSlot, challengeSlot }: { meId: s
   if (!arena || !arena.week) return null;
   const week = arena.week;
   const locked = !arena.windowOpen;
-  const myChallenge = arena.challenges.find((c) => c.challengerId === meId);
+  const myChallenges = arena.challenges.filter((c) => c.challengerId === meId);
+  const challengesLeft = Math.max(0, MAX_CHALLENGES_PER_WEEK - myChallenges.length);
   // Bu haftanın yayınlananları + hafta değişmiş olsa bile benim sorduğum/cevapladığım cevaplı sorular (cevap kaybolmasın).
   const published = arena.questions.filter(
     (q) => q.answer && (q.gameweekId === week.id || q.askerId === meId || q.targetId === meId),
@@ -128,43 +129,50 @@ export function GazeteArena({ meId, teams, pressSlot, challengeSlot }: { meId: s
           {week.weekNumber}. hafta sonunda daha çok puan alan kazanır. Sonuç, {week.weekNumber}. sayıda gazetede haber olur.
           {locked
             ? " Haftanın ilk maçı başladı, meydan okumalar kilitlendi."
-            : " Haftanın ilk maçına kadar rakibini değiştirebilir ya da geri çekebilirsin."}
+            : " Haftanın ilk maçına kadar meydan okumalarını geri çekebilirsin."}
+          {` Her hafta en fazla ${MAX_CHALLENGES_PER_WEEK} meydan okuma hakkın var (bu hafta kalan: ${challengesLeft}).`}
         </p>
         <div className="flex flex-wrap gap-2">
           {others.map((t) => (
-            <TeamChip key={t.userId} team={t} on={rival === t.userId} disabled={locked || busy} onClick={() => setRival(t.userId)} />
+            <TeamChip
+              key={t.userId}
+              team={t}
+              on={rival === t.userId || myChallenges.some((c) => c.rivalId === t.userId)}
+              disabled={locked || busy || challengesLeft === 0 || myChallenges.some((c) => c.rivalId === t.userId)}
+              onClick={() => setRival(t.userId)}
+            />
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={locked || busy || !rival || rival === myChallenge?.rivalId}
+            disabled={locked || busy || !rival || challengesLeft === 0}
             onClick={() => rival && run(() => setChallenge(meId, week.id, rival), "Meydan okuma kaydedildi.")}
             className="rounded-md bg-red-700 px-4 py-2 text-[13px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-35"
           >
-            {myChallenge ? "Rakibi değiştir" : "Meydan oku"}
+            Meydan oku
           </button>
-          {myChallenge && !locked && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => run(() => clearChallenge(meId, week.id), "Meydan okuma geri çekildi.")}
-              className="text-xs text-charcoal/60 underline"
-            >
-              Geri çek
-            </button>
-          )}
         </div>
-        {myChallenge && (
-          <div className="flex flex-wrap items-center gap-2 rounded border border-charcoal/15 bg-white px-2.5 py-2 text-[13px]">
+        {myChallenges.map((mc) => (
+          <div key={mc.rivalId} className="flex flex-wrap items-center gap-2 rounded border border-charcoal/15 bg-white px-2.5 py-2 text-[13px]">
             <b>Sen</b>
             <span className="font-serif font-black text-red-700">⚔</span>
-            <b>{nameOf(myChallenge.rivalId)}</b>
+            <b>{nameOf(mc.rivalId)}</b>
             <span className="ml-auto rounded-sm bg-green-700 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
               Senin meydan okuman
             </span>
+            {!locked && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(() => clearChallenge(meId, week.id, mc.rivalId), "Meydan okuma geri çekildi.")}
+                className="text-xs text-charcoal/60 underline"
+              >
+                Geri çek
+              </button>
+            )}
           </div>
-        )}
+        ))}
         {msg && <p className="text-xs text-charcoal/70">{msg}</p>}
       </div>
 
@@ -172,7 +180,7 @@ export function GazeteArena({ meId, teams, pressSlot, challengeSlot }: { meId: s
         <div className={cardCls}>
           <div className={kickerCls}>{week.weekNumber}. hafta ilanları</div>
           {arena.challenges.map((c) => (
-            <div key={c.challengerId} className="flex flex-wrap items-center gap-2 rounded border border-charcoal/15 bg-white px-2.5 py-2 text-[13px]">
+            <div key={`${c.challengerId}-${c.rivalId}`} className="flex flex-wrap items-center gap-2 rounded border border-charcoal/15 bg-white px-2.5 py-2 text-[13px]">
               <b>{c.challengerId === meId ? "Sen" : nameOf(c.challengerId)}</b>
               <span className="font-serif font-black text-red-700">⚔</span>
               <b>{c.rivalId === meId ? "Sen" : nameOf(c.rivalId)}</b>
@@ -247,7 +255,7 @@ export function GazeteArena({ meId, teams, pressSlot, challengeSlot }: { meId: s
           {toMe.map((q) => (
             <div key={q.id} className="flex flex-col gap-2 rounded border-2 border-red-700 bg-red-700/5 p-2.5">
               <div className="text-[13px] leading-relaxed">
-                <b className="font-serif">{nameOf(q.askerId)}</b> soruyor: “{q.question}”
+                <b className="font-serif">{nameOf(q.askerId)}</b> muhabiri soruyor: “{q.question}”
               </div>
               <textarea
                 value={answers[q.id] ?? ""}
@@ -280,11 +288,11 @@ export function GazeteArena({ meId, teams, pressSlot, challengeSlot }: { meId: s
                 </span>
               )}
               <div className="text-[13px] leading-relaxed">
-                <b className="font-serif">{nameOf(q.askerId)}</b> soruyor → <b className="font-serif">{nameOf(q.targetId)}</b>: “{q.question}”
+                <b className="font-serif">{nameOf(q.askerId)}</b> muhabiri soruyor → <b className="font-serif">{nameOf(q.targetId)} Tek. Dir.</b>: “{q.question}”
               </div>
               <div className="rounded bg-amber-500/15 px-2.5 py-2 font-serif text-sm italic leading-relaxed">
                 <small className="mb-0.5 block font-sans text-[10.5px] font-bold uppercase not-italic tracking-wide text-amber-600">
-                  {nameOf(q.targetId)} cevapladı
+                  {nameOf(q.targetId)} Tek. Dir. cevapladı
                 </small>
                 “{q.answer}”
               </div>
@@ -293,7 +301,7 @@ export function GazeteArena({ meId, teams, pressSlot, challengeSlot }: { meId: s
           {mineWaiting.map((q) => (
             <div key={q.id} className="flex flex-col gap-1.5 border-l-[3px] border-charcoal/40 pl-3">
               <div className="text-[13px] leading-relaxed">
-                <b className="font-serif">Sen</b> soruyorsun → <b className="font-serif">{nameOf(q.targetId)}</b>: “{q.question}”
+                <b className="font-serif">Sen</b> soruyorsun → <b className="font-serif">{nameOf(q.targetId)} Tek. Dir.</b>: “{q.question}”
               </div>
               <div className="flex flex-wrap items-center gap-2 rounded bg-amber-300/40 px-2.5 py-1.5 text-xs">
                 <span className="rounded-sm bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-950">
