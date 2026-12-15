@@ -36,6 +36,7 @@ import { dedupeFixtures, fetchUserPredictions } from "@/lib/predictions";
 import { UpdateNotesModal } from "@/components/UpdateNotesModal";
 import { TeamEmblem } from "@/components/TeamEmblem";
 import { GazeteBanner } from "@/components/GazeteBanner";
+import { PuanlarimSection } from "@/components/PuanlarimSection";
 import { EmblemId, DEFAULT_EMBLEM, DEFAULT_COLOR1, DEFAULT_COLOR2 } from "@/lib/emblems";
 
 // Gerçek deadline'ı ("4 Eylül Cuma 17:00" gibi) okunaklı Türkçe metne
@@ -716,6 +717,8 @@ export default function KadroPage() {
           Sonucunu paylaş
         </button>
       )}
+
+      {session && <PuanlarimSection userId={session.user.id} />}
 
       {resetConfirmOpen && (
         <div
