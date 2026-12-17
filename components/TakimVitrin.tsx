@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { fetchVitrin, type VitrinBadge } from "@/lib/takimVitrin";
 
-// "Sezon pasaportu": eğik mühür damgaları + adet rozetleri.
+// "Kulüp vitrini": eğik mühür damgaları + adet rozetleri.
 const COLORS: Record<string, string> = {
   cup: "#b3261e",
   win: "#1b6b46",
@@ -40,7 +40,7 @@ export function TakimVitrin({ userId }: { userId: string }) {
       }}
     >
       <h2 className="mb-3 border-b border-dashed border-[#8a6a2a] pb-1.5 text-center font-serif text-lg tracking-[0.2em]">
-        SEZON PASAPORTU
+        KULÜP VİTRİNİ
       </h2>
       <div className="grid grid-cols-4 gap-x-1 gap-y-3">
         {(badges ?? Array.from({ length: 8 }, () => null)).map((b, i) =>
