@@ -345,3 +345,53 @@ export async function fetchUserRankMovement(
     weekly: d(rankOf(weekBefore), rankOf(weekNow)),
   };
 }
+
+
+export interface PeriodRow {
+  key: "season" | "half1" | "half2";
+  label: string;
+  started: boolean;
+  rank: number | null;
+  points: number | null;
+  gap: number | null; // lidere fark (≤ 0); lider ise 0
+}
+
+// Kadro ekranındaki özet tablo: genel sezon, 1. yarı (1–17. hafta), 2. yarı (18–34. hafta).
+export async function fetchUserPeriodStats(userId: string): Promise<PeriodRow[]> {
+  const [{ data: gws }, { data: profs }, { data: sc }] = await Promise.all([
+    supabase.from("gameweeks").select("id, week_number"),
+    supabase.from("profiles").select("id").eq("approved", true),
+    supabase.from("user_gameweek_scores").select("user_id, gameweek_id, points").range(0, 9999),
+  ]);
+  const defs: { key: PeriodRow["key"]; label: string; from: number; to: number }[] = [
+    { key: "season", label: "Genel sezon", from: 1, to: 34 },
+    { key: "half1", label: "1. yarı", from: 1, to: 17 },
+    { key: "half2", label: "2. yarı", from: 18, to: 34 },
+  ];
+  const empty = defs.map((d) => ({ key: d.key, label: d.label, started: false, rank: null, points: null, gap: null }));
+  if (!gws || !profs || !sc) return empty;
+  const weekNo = new Map<number, number>();
+  for (const g of gws) weekNo.set(g.id as number, g.week_number as number);
+  const approved = new Set(profs.map((x) => x.id as string));
+  return defs.map((d) => {
+    const totals = new Map<string, number>();
+    let any = false;
+    for (const r of sc) {
+      const wn = weekNo.get(r.gameweek_id as number);
+      if (wn === undefined || wn < d.from || wn > d.to) continue;
+      any = true;
+      const u = r.user_id as string;
+      totals.set(u, (totals.get(u) ?? 0) + ((r.points as number) ?? 0));
+    }
+    if (!any || !totals.has(userId)) return { key: d.key, label: d.label, started: false, rank: null, points: null, gap: null };
+    const mine = totals.get(userId)!;
+    let better = 0;
+    let max = mine;
+    for (const [u, t] of totals) {
+      if (!approved.has(u)) continue;
+      if (t > mine) better += 1;
+      if (t > max) max = t;
+    }
+    return { key: d.key, label: d.label, started: true, rank: better + 1, points: mine, gap: mine - max };
+  });
+}
