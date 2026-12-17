@@ -2,7 +2,7 @@
 
 import { Formation, FORMATION_LAYOUT } from "@/lib/teams";
 import { Player, Position } from "@/lib/players";
-import { JerseyIcon } from "./JerseyIcon";
+import { RetroJersey } from "./RetroJersey";
 import { positionLabel } from "@/lib/positionLabels";
 
 export interface SquadSlot {
@@ -128,20 +128,14 @@ export function Pitch({
           >
             {slot.player ? (
               <div
-                className="relative grid h-[54px] w-[54px] place-items-center rounded-[14px] border-2 border-[#6b4412]"
+                className="relative grid h-[60px] w-[60px] place-items-center"
                 style={{
-                  background:
-                    "linear-gradient(135deg,#fff3b0 0%,#f2c94c 28%,#c8962a 55%,#f7e08a 80%,#b8841f)",
-                  boxShadow: "0 0 0 2px #f7e08a, 0 0 0 3px #8a5a1a, 0 3px 8px rgba(0,0,0,.65)",
+                  filter: `drop-shadow(0 3px 4px rgba(0,0,0,.65)) drop-shadow(0 0 7px ${glowOf(lastWeekPoints?.[slot.player.id]).color}66)`,
                 }}
               >
-                <div
-                  className="pointer-events-none absolute inset-0 rounded-[12px]"
-                  style={{ background: "linear-gradient(120deg,rgba(255,255,255,.35),transparent 45%)" }}
-                />
-                <JerseyIcon team={slot.player.team} size={36} />
+                <RetroJersey team={slot.player.team} size={56} />
                 {slot.player.id === captainId && (
-                  <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#A927F5] text-[11px] font-bold text-white shadow">
+                  <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#A927F5] text-[11px] font-bold text-white shadow">
                     C
                   </span>
                 )}
