@@ -82,7 +82,10 @@ interface WeeklyHighlights {
 
 type FilterValue = "total" | "weekly_wins" | "last" | "half1" | "half2" | number;
 
+import { useChampionStars } from "@/lib/championStars";
+
 export default function SiralamaPage() {
+  const championStars = useChampionStars();
   const { session } = useSession();
   const [rows, setRows] = useState<LeaderboardRowWithTrend[]>([]);
   const [winsUpToWeek, setWinsUpToWeek] = useState<number | null>(null);
@@ -591,6 +594,7 @@ export default function SiralamaPage() {
                           color1={row.team_color1}
                           color2={row.team_color2}
                           size={28}
+                          stars={championStars.get(row.user_id) ?? 0}
                         />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -662,6 +666,7 @@ export default function SiralamaPage() {
                           color1={row.team_color1}
                           color2={row.team_color2}
                           size={28}
+                          stars={championStars.get(row.user_id) ?? 0}
                         />
                       </span>
                       <div className="min-w-0 flex-1">
