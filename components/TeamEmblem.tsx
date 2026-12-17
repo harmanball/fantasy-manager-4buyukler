@@ -341,7 +341,65 @@ function renderShape(emblem: EmblemId, a: string, b: string) {
   }
 }
 
+const STAR_PATH = "M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.8 5.6 21.4 7 14.3 1.7 9.3l7.2-.9z";
+
+// Şampiyonluk yıldızları: amblemin üstünde hafif kavisli yay (en çok 5, çok küçük amblemlerde gösterilmez).
+function StarArc({ n, size }: { n: number; size: number }) {
+  const ss = Math.max(8, Math.round(size * 0.22));
+  const k = Math.min(n, 5);
+  return (
+    <span
+      className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 items-start justify-center"
+      style={{ top: -(ss + 3), gap: 1 }}
+      aria-label={`${n} şampiyonluk`}
+      role="img"
+    >
+      {Array.from({ length: k }, (_, i) => (
+        <svg
+          key={i}
+          viewBox="0 0 24 24"
+          width={ss}
+          height={ss}
+          style={{ marginTop: Math.abs(i - (k - 1) / 2) * Math.max(2, ss * 0.33), filter: "drop-shadow(0 1px 1px rgba(0,0,0,.4))" }}
+        >
+          <defs>
+            <linearGradient id="starGold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#fff3b0" />
+              <stop offset="1" stopColor="#d4a537" />
+            </linearGradient>
+          </defs>
+          <path d={STAR_PATH} fill="url(#starGold)" stroke="#7a4b00" strokeWidth="1.2" strokeLinejoin="round" />
+        </svg>
+      ))}
+    </span>
+  );
+}
+
 export function TeamEmblem({
+  emblem,
+  color1,
+  color2,
+  size = 72,
+  stars = 0,
+}: {
+  emblem: EmblemId;
+  color1: string;
+  color2: string;
+  size?: number;
+  stars?: number;
+}) {
+  const base = <TeamEmblemBase emblem={emblem} color1={color1} color2={color2} size={size} />;
+  if (!stars || size < 26) return base;
+  const ss = Math.max(8, Math.round(size * 0.22));
+  return (
+    <span className="relative inline-block align-middle" style={{ marginTop: ss + 2 }}>
+      <StarArc n={stars} size={size} />
+      {base}
+    </span>
+  );
+}
+
+function TeamEmblemBase({
   emblem,
   color1,
   color2,
