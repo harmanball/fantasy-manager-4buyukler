@@ -37,6 +37,7 @@ import { UpdateNotesModal } from "@/components/UpdateNotesModal";
 import { TeamEmblem } from "@/components/TeamEmblem";
 import { GazeteBanner } from "@/components/GazeteBanner";
 import { TakimVitrin } from "@/components/TakimVitrin";
+import { useChampionStars } from "@/lib/championStars";
 import { PuanlarimSection } from "@/components/PuanlarimSection";
 import { EmblemId, DEFAULT_EMBLEM, DEFAULT_COLOR1, DEFAULT_COLOR2 } from "@/lib/emblems";
 
@@ -225,6 +226,7 @@ export default function KadroPage() {
       });
   }, [session]);
 
+  const championStars = useChampionStars();
   const [periods, setPeriods] = useState<PeriodRow[]>([]);
   useEffect(() => {
     if (!session) return;
@@ -470,7 +472,7 @@ export default function KadroPage() {
             title="Profil"
             className="rounded-full transition-transform hover:scale-105 active:scale-95"
           >
-            <TeamEmblem emblem={emblem} color1={teamColor1} color2={teamColor2} size={56} />
+            <TeamEmblem emblem={emblem} color1={teamColor1} color2={teamColor2} size={56} stars={session ? championStars.get(session.user.id) ?? 0 : 0} />
           </button>
           <h2 className="text-center font-display text-2xl font-bold text-charcoal sm:text-3xl">
             {squadName}
