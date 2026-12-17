@@ -16,7 +16,7 @@ function predPoints(tg: number, og: number, ts: number, os: number): number {
   return (resultRight ? 2 : 0) + (tg === ts ? 1 : 0) + (og === os ? 1 : 0);
 }
 
-export function computeVitrin(data: GazeteData, halfTrophies: number, userId: string): VitrinBadge[] {
+export function computeVitrin(data: GazeteData, trophyCount: number, userId: string): VitrinBadge[] {
   const W = data.weeks; // biten haftalar, eskiden yeniye
   const scoreOf = (u: string, wid: number) => data.scores.get(u)?.get(wid) ?? 0;
   const weekMax = (wid: number) => {
@@ -82,31 +82,32 @@ export function computeVitrin(data: GazeteData, halfTrophies: number, userId: st
     if (scoreOf(userId, c.weekId) > scoreOf(other, c.weekId)) duelWins += 1;
   }
 
-  // Kaptan bandı: kaptanı kendi kadrosunun en çok puan getiren oyuncusu olan haftalar
-  let captainWeeks = 0;
+  // Haftanın Futbolcusu: kadrosunda, o haftanın en çok puan alan oyuncusu bulunan haftalar
+  let potw = 0;
   for (const w of W) {
-    const pk = data.picks.get(userId)?.get(w.id);
     const st = data.stats.get(w.id);
-    if (!pk || !pk.captainId || !st) continue;
-    const cap = st.get(pk.captainId)?.points ?? 0;
-    const best = Math.max(...pk.playerIds.map((p) => st.get(p)?.points ?? 0));
-    if (cap > 0 && cap >= best) captainWeeks += 1;
+    const pk = data.picks.get(userId)?.get(w.id);
+    if (!st || !pk) continue;
+    let max = 0;
+    for (const [, r] of st) max = Math.max(max, r.points ?? 0);
+    if (max <= 0) continue;
+    if (pk.playerIds.some((pid) => (st.get(pid)?.points ?? 0) === max)) potw += 1;
   }
 
   return [
-    { key: "cup", icon: "🏆", label: "Yarı sezon kupası", count: halfTrophies, desc: "Yarı sezon şampiyonluğu" },
+    { key: "cup", icon: "🏆", label: "Sezon kupası", count: trophyCount, desc: "Yarı sezon (1. ve 2. yarı) ya da genel sezon şampiyonluğu" },
     { key: "win", icon: "🥇", label: "Haftalık birincilik", count: weekWins, desc: "Haftayı lig birincisi bitirdi" },
-    { key: "oracle", icon: "🔮", label: "Kahin küresi", count: oracle, desc: "Haftanın en iyi tahmincisi" },
-    { key: "exact", icon: "🎯", label: "Tam skor", count: exact, desc: "Maç skorunu birebir bildi" },
-    { key: "duel", icon: "⚔️", label: "Düello zaferi", count: duelWins, desc: "Meydan okumayı kazandı" },
-    { key: "cap", icon: "©", label: "Kaptan bandı", count: captainWeeks, desc: "Kaptanı kadrosunun en çok puanını getirdi" },
-    { key: "streak", icon: "🔥", label: "Seri", count: bestStreak, desc: "Üst üste en uzun ilk-3 serisi (hafta)" },
-    { key: "lead", icon: "📰", label: "Manşet", count: leaderWeeks, desc: "Genel sıralamada lider bitirdiği hafta" },
+    { key: "oracle", icon: "🔮", label: "Kahin küresi", count: oracle, desc: "Haftanın en iyi tahmincisi oldu" },
+    { key: "exact", icon: "🎯", label: "Tam skor", count: exact, desc: "Maç skorunu birebir bildi (5 puan)" },
+    { key: "duel", icon: "⚔️", label: "Düello zaferi", count: duelWins, desc: "Meydan okuma düellosunu kazandı" },
+    { key: "potw", icon: "⭐", label: "Haftanın Futbolcusu", count: potw, desc: "Kadrosundaki oyuncu haftanın en çok puan alan futbolcusu seçildi" },
+    { key: "streak", icon: "🔥", label: "Seri", count: bestStreak, desc: "Üst üste en uzun haftalık ilk-3 serisi (hafta)" },
+    { key: "lead", icon: "📰", label: "Manşet", count: leaderWeeks + weekWins, desc: "Gazetenin iki manşetinde yer aldı: Zirvenin sahibi (genel lider) ve Haftanın birincisi" },
   ];
 }
 
 export async function fetchVitrin(userId: string): Promise<VitrinBadge[]> {
   const [data, trophies] = await Promise.all([loadGazeteData(), fetchTrophies()]);
-  const halves = trophies.filter((t) => t.key !== "season" && t.done && t.champion?.userId === userId).length;
-  return computeVitrin(data, halves, userId);
+  const won = trophies.filter((t) => t.done && t.champion?.userId === userId).length;
+  return computeVitrin(data, won, userId);
 }
