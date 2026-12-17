@@ -16,7 +16,7 @@ import { fetchPlayerPointsMap, fetchUserLastWeekPlayerPoints } from "@/lib/playe
 import { fetchGameweekResult, fetchUserWeeklySeries, WeeklyPoint } from "@/lib/gameweekResult";
 import { fetchMaxPossibleScore, fetchWeeklyMaxSeries } from "@/lib/maxScore";
 import { PerformanceChart } from "@/components/PerformanceChart";
-import { fetchUserOverallRank, fetchUserGameweekRank, fetchUserRankMovement } from "@/lib/leaderboard";
+import { fetchUserOverallRank, fetchUserGameweekRank, fetchUserRankMovement, fetchUserPeriodStats, type PeriodRow } from "@/lib/leaderboard";
 import { RankStats } from "@/components/RankStats";
 import { useSession } from "@/lib/useSession";
 import { supabase } from "@/lib/supabase";
@@ -223,6 +223,12 @@ export default function KadroPage() {
           setTeamColor2(data.team_color2 || DEFAULT_COLOR2);
         }
       });
+  }, [session]);
+
+  const [periods, setPeriods] = useState<PeriodRow[]>([]);
+  useEffect(() => {
+    if (!session) return;
+    fetchUserPeriodStats(session.user.id).then(setPeriods).catch(() => {});
   }, [session]);
 
   // Sıra hareketi (bir önceki haftaya göre)
@@ -533,6 +539,7 @@ export default function KadroPage() {
           weekMax={weekMaxScore}
           overallDelta={rankMove.overall}
           weeklyDelta={rankMove.weekly}
+          periods={periods}
         />
       )}
 
