@@ -22,12 +22,14 @@ import { FormationPicker } from "@/components/FormationPicker";
 import { Pitch, SquadSlot, buildSlots } from "@/components/Pitch";
 import { StatCards } from "@/components/StatCards";
 import { PlayerPointsModal } from "@/components/PlayerPointsModal";
+import { useChampionStars } from "@/lib/championStars";
 import { TakimVitrin } from "@/components/TakimVitrin";
 import { PredictionsView } from "@/components/PredictionsView";
 import { TeamEmblem } from "@/components/TeamEmblem";
 import { EmblemId, DEFAULT_EMBLEM, DEFAULT_COLOR1, DEFAULT_COLOR2 } from "@/lib/emblems";
 
 export default function TakimPage() {
+  const championStars = useChampionStars();
   const { session, loading: sessionLoading } = useSession();
   const router = useRouter();
   const params = useParams<{ userId: string }>();
@@ -188,7 +190,7 @@ export default function TakimPage() {
 
       {ownerName && (
         <div className="flex flex-col items-center gap-1.5">
-          <TeamEmblem emblem={ownerEmblem} color1={ownerColor1} color2={ownerColor2} size={56} />
+          <TeamEmblem emblem={ownerEmblem} color1={ownerColor1} color2={ownerColor2} size={56} stars={championStars.get(targetUserId) ?? 0} />
           <h1 className="text-center font-display text-2xl font-bold text-charcoal sm:text-3xl">
             {ownerName}
           </h1>
