@@ -110,3 +110,43 @@ export async function fetchOptionEmblems(options: string[]): Promise<(OptionEmbl
     })
   );
 }
+
+export interface Voter {
+  user_id: string;
+  option_index: number;
+  squad_name: string;
+  emblem: string;
+  team_color1: string;
+  team_color2: string;
+}
+
+// Oy verdikten sonra "kim ne dedi" görünümü için: her oyun sahibi takım (ad + amblem).
+export async function fetchVoters(announcementId: number): Promise<Voter[]> {
+  const { data: votes } = await supabase
+    .from("announcement_votes")
+    .select("user_id, option_index, created_at")
+    .eq("announcement_id", announcementId)
+    .order("created_at", { ascending: true })
+    .range(0, 4999);
+  const rows = (votes ?? []) as { user_id: string; option_index: number }[];
+  if (rows.length === 0) return [];
+  const { data: profs } = await supabase
+    .from("profiles")
+    .select("user_id, squad_name, username, emblem, team_color1, team_color2")
+    .in("user_id", rows.map((r) => r.user_id));
+  const byId = new Map<string, { squad_name: string | null; username: string | null; emblem: string; team_color1: string; team_color2: string }>();
+  for (const p of (profs ?? []) as { user_id: string; squad_name: string | null; username: string | null; emblem: string; team_color1: string; team_color2: string }[]) {
+    byId.set(p.user_id, p);
+  }
+  return rows.map((r) => {
+    const p = byId.get(r.user_id);
+    return {
+      user_id: r.user_id,
+      option_index: r.option_index,
+      squad_name: p?.squad_name || p?.username || "Takım",
+      emblem: p?.emblem ?? "shield",
+      team_color1: p?.team_color1 ?? "#888888",
+      team_color2: p?.team_color2 ?? "#ffffff",
+    };
+  });
+}
