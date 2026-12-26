@@ -7,9 +7,11 @@ import {
   Announcement,
   OptionEmblem,
   PollState,
+  Voter,
   fetchAnnouncement,
   fetchOptionEmblems,
   fetchPoll,
+  fetchVoters,
   markAnnouncementRead,
   submitVote,
 } from "@/lib/duyuru";
@@ -70,6 +72,7 @@ export function AnnouncementModal({
   const [ann, setAnn] = useState<Announcement | null | undefined>(undefined);
   const [poll, setPoll] = useState<PollState | null>(null);
   const [emblems, setEmblems] = useState<(OptionEmblem | null)[]>([]);
+  const [voters, setVoters] = useState<Voter[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -85,6 +88,7 @@ export function AnnouncementModal({
       if (cancelled) return;
       setPoll(p);
       setEmblems(e);
+      if (p.mine !== null) fetchVoters(a.id).then((v) => !cancelled && setVoters(v));
     })();
     return () => {
       cancelled = true;
@@ -99,6 +103,7 @@ export function AnnouncementModal({
     const msg = await submitVote(ann.id, meId, i);
     if (msg) setErr("Oy kaydedilemedi. Biraz sonra tekrar dene.");
     setPoll(await fetchPoll(ann.id, ann.options.length, meId));
+    setVoters(await fetchVoters(ann.id));
     setBusy(false);
     onChanged?.();
   }
@@ -182,9 +187,10 @@ export function AnnouncementModal({
                   const pct = poll && poll.total > 0 ? Math.round((poll.counts[i] / poll.total) * 100) : 0;
                   const mine = poll?.mine === i;
                   const em = emblems[i];
+                  const chips = voted ? voters.filter((v) => v.option_index === i).sort((a, b) => (a.user_id === meId ? -1 : b.user_id === meId ? 1 : 0)) : [];
                   return (
+                    <div key={i} className="flex flex-col">
                     <button
-                      key={i}
                       onClick={() => vote(i)}
                       disabled={!poll || voted || busy}
                       className={`relative flex items-center gap-2.5 overflow-hidden rounded-[10px] border-[1.5px] px-3 py-2.5 text-left text-sm font-semibold ${
@@ -212,12 +218,29 @@ export function AnnouncementModal({
                       {mine && <span className="relative z-10 text-[#1d9bf0]">✓</span>}
                       {voted && <span className="relative z-10 ml-auto tabular-nums">%{pct}</span>}
                     </button>
+                    {chips.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 px-1 pb-0.5 pt-2">
+                        {chips.map((v) => (
+                          <span
+                            key={v.user_id}
+                            className={`flex items-center gap-1 rounded-full border py-0.5 pl-1 pr-2 text-[11.5px] ${
+                              v.user_id === meId ? "border-[#1d9bf0] bg-[#10263a] text-white" : "border-[#2f3336] bg-[#16181c] text-[#cfd3d6]"
+                            }`}
+                          >
+                            <TeamEmblem emblem={v.emblem as EmblemId} color1={v.team_color1} color2={v.team_color2} size={18} />
+                            {v.squad_name}
+                            {v.user_id === meId && <span className="text-[#1d9bf0]">(sen)</span>}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    </div>
                   );
                 })}
               </div>
 
               <p className="mt-2.5 text-[11.5px] text-[#71767b]">
-                {voted ? `${poll!.total} oy` : "Oyunu seç · her kullanıcı bir oy kullanabilir"}
+                {voted ? `${poll!.total} oy · her seçeneğin altında oy veren takımlar` : "Oyunu seç · her kullanıcı bir oy kullanabilir · oy verince kimin ne dediği açılır"}
               </p>
               {err && <p className="mt-1 text-xs text-red-400">{err}</p>}
             </div>
