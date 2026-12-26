@@ -132,11 +132,11 @@ export async function fetchVoters(announcementId: number): Promise<Voter[]> {
   if (rows.length === 0) return [];
   const { data: profs } = await supabase
     .from("profiles")
-    .select("user_id, squad_name, username, emblem, team_color1, team_color2")
-    .in("user_id", rows.map((r) => r.user_id));
+    .select("id, squad_name, username, emblem, team_color1, team_color2")
+    .in("id", rows.map((r) => r.user_id));
   const byId = new Map<string, { squad_name: string | null; username: string | null; emblem: string; team_color1: string; team_color2: string }>();
-  for (const p of (profs ?? []) as { user_id: string; squad_name: string | null; username: string | null; emblem: string; team_color1: string; team_color2: string }[]) {
-    byId.set(p.user_id, p);
+  for (const p of (profs ?? []) as { id: string; squad_name: string | null; username: string | null; emblem: string; team_color1: string; team_color2: string }[]) {
+    byId.set(p.id, p);
   }
   return rows.map((r) => {
     const p = byId.get(r.user_id);
